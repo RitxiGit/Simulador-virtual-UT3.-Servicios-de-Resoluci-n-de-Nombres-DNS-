@@ -1,0 +1,988 @@
+import { LabStep, VirtualMachine } from '../types/lab';
+import { getFile, hasFolder, isDnsServiceListening, isIisServiceListening } from '../utils/networkEngine';
+
+const DEFAULT_HOSTS = `# Copyright (c) 1993-2009 Microsoft Corp.
+#
+# Este es un ejemplo de archivo HOSTS utilizado por Microsoft TCP/IP para Windows.
+#
+# localhost name resolution is handled within DNS itself.
+#\t127.0.0.1       localhost
+#\t::1             localhost
+`;
+
+const DEFAULT_IIS_HTML = `<!DOCTYPE html>
+<html>
+<head><title>IIS Windows Server</title></head>
+<body><h1>Internet Information Services</h1></body>
+</html>`;
+
+function createBaseFiles(isServer: boolean): VirtualMachine['files'] {
+  const base: VirtualMachine['files'] = [
+    { name: 'C:', path: 'C:', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'Windows', path: 'C:\\Windows', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'System32', path: 'C:\\Windows\\System32', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'drivers', path: 'C:\\Windows\\System32\\drivers', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'etc', path: 'C:\\Windows\\System32\\drivers\\etc', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    {
+      name: 'hosts',
+      path: 'C:\\Windows\\System32\\drivers\\etc\\hosts',
+      type: 'file',
+      content: DEFAULT_HOSTS,
+      requiresAdminToSave: true,
+      modifiedAt: '14/03/2026 09:00',
+    },
+  ];
+  if (isServer) {
+    base.push(
+      { name: 'dns', path: 'C:\\Windows\\System32\\dns', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+      { name: 'inetpub', path: 'C:\\inetpub', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+      { name: 'wwwroot', path: 'C:\\inetpub\\wwwroot', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+      {
+        name: 'iisstart.htm',
+        path: 'C:\\inetpub\\wwwroot\\iisstart.htm',
+        type: 'file',
+        content: DEFAULT_IIS_HTML,
+        modifiedAt: '14/03/2026 09:00',
+      }
+    );
+  }
+  return base;
+}
+
+export function createTaller1Vms(): Record<string, VirtualMachine> {
+  return {
+    'SRV-PADRE': {
+      id: 'SRV-PADRE',
+      hostname: 'SRV-PADRE',
+      roleLabel: 'Windows Server · DNS Primario + IIS',
+      os: 'Windows Server 2022',
+      rolesInstalled: { dns: false, iis: false },
+      network: {
+        adapterName: 'Ethernet0',
+        dhcpEnabled: false,
+        ipAddress: '192.168.10.10',
+        subnetMask: '255.255.255.0',
+        gateway: '192.168.10.1',
+        dnsPreferred: '192.168.10.10',
+        dnsAlternate: '',
+      },
+      files: createBaseFiles(true),
+      dnsZones: [],
+      iis: {
+        siteName: 'Default Web Site',
+        physicalPath: 'C:\\inetpub\\wwwroot',
+        port: 80,
+        status: 'Iniciado',
+      },
+      services: [
+        {
+          name: 'W3SVC',
+          displayName: 'Servicio de publicación World Wide Web',
+          description: 'Proporciona conectividad web y administración a través de IIS.',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+        {
+          name: 'Dhcp',
+          displayName: 'Cliente DHCP',
+          description: 'Registra y actualiza direcciones IP y registros DNS.',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+        {
+          name: 'Dnscache',
+          displayName: 'Cliente DNS',
+          description: 'Resuelve y almacena en caché nombres del Sistema de nombres de dominio (DNS).',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+      ],
+      dnsCache: {},
+      commandHistory: [],
+      browserVisitedUrls: [],
+    },
+    'SRV-DELEGADO': {
+      id: 'SRV-DELEGADO',
+      hostname: 'SRV-DELEGADO',
+      roleLabel: 'Windows Server · Nodo Soporte',
+      os: 'Windows Server 2022',
+      rolesInstalled: { dns: false, iis: false },
+      network: {
+        adapterName: 'Ethernet0',
+        dhcpEnabled: true,
+        ipAddress: '169.254.12.40',
+        subnetMask: '255.255.0.0',
+        gateway: '',
+        dnsPreferred: '',
+        dnsAlternate: '',
+      },
+      files: createBaseFiles(true),
+      dnsZones: [],
+      iis: {
+        siteName: 'Default Web Site',
+        physicalPath: 'C:\\inetpub\\wwwroot',
+        port: 80,
+        status: 'Detenido',
+      },
+      services: [
+        {
+          name: 'Dnscache',
+          displayName: 'Cliente DNS',
+          description: 'Resuelve y almacena en caché nombres DNS.',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+      ],
+      dnsCache: {},
+      commandHistory: [],
+      browserVisitedUrls: [],
+    },
+    'CLI-WIN11': {
+      id: 'CLI-WIN11',
+      hostname: 'CLI-WIN11',
+      roleLabel: 'Cliente Windows 11',
+      os: 'Windows 11 Pro',
+      rolesInstalled: { dns: false, iis: false },
+      network: {
+        adapterName: 'Ethernet0',
+        dhcpEnabled: true,
+        ipAddress: '169.254.44.81',
+        subnetMask: '255.255.0.0',
+        gateway: '',
+        dnsPreferred: '',
+        dnsAlternate: '',
+      },
+      files: createBaseFiles(false),
+      dnsZones: [],
+      iis: {
+        siteName: 'N/A',
+        physicalPath: '',
+        port: 80,
+        status: 'Detenido',
+      },
+      services: [
+        {
+          name: 'Dnscache',
+          displayName: 'Cliente DNS',
+          description: 'Resuelve y almacena en caché nombres DNS.',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+      ],
+      dnsCache: {},
+      commandHistory: [],
+      browserVisitedUrls: [],
+    },
+  };
+}
+
+export function createTaller2Vms(): Record<string, VirtualMachine> {
+  return {
+    'KICKS-SERVER01': {
+      id: 'KICKS-SERVER01',
+      hostname: 'KICKS-SERVER01',
+      roleLabel: 'Windows Server · DNS Primario + IIS',
+      os: 'Windows Server 2022',
+      rolesInstalled: { dns: true, iis: false },
+      network: {
+        adapterName: 'Ethernet0',
+        dhcpEnabled: false,
+        ipAddress: '192.168.10.10',
+        subnetMask: '255.255.255.0',
+        gateway: '192.168.10.1',
+        dnsPreferred: '127.0.0.1',
+        dnsAlternate: '',
+      },
+      files: createBaseFiles(true),
+      dnsZones: [
+        {
+          id: 'zone-kicks-primary',
+          name: 'kicks.local',
+          direction: 'forward',
+          zoneType: 'primary',
+          dynamicUpdates: 'none',
+          transferAllowed: false,
+          transferMode: 'specific',
+          allowedServers: [],
+          soaSerial: 1,
+          records: [
+            { id: 'rec-soa-1', name: '(igual que la carpeta principal)', type: 'SOA', data: '[1], kicks-server01.kicks.local.' },
+            { id: 'rec-ns-1', name: '(igual que la carpeta principal)', type: 'NS', data: 'kicks-server01.kicks.local.' },
+            { id: 'rec-a-1', name: 'intranet', type: 'A', data: '192.168.10.10' },
+            { id: 'rec-cname-1', name: 'www', type: 'CNAME', data: 'intranet.kicks.local.' },
+            { id: 'rec-mx-1', name: 'mail', type: 'MX', data: 'intranet.kicks.local.', priority: 10 },
+          ],
+        },
+      ],
+      iis: {
+        siteName: 'Default Web Site',
+        physicalPath: 'C:\\inetpub\\wwwroot',
+        port: 80,
+        status: 'Iniciado',
+      },
+      services: [
+        {
+          name: 'DNS',
+          displayName: 'Servidor DNS',
+          description: 'Responde a solicitudes de consulta y actualización de nombres DNS.',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+        {
+          name: 'W3SVC',
+          displayName: 'Servicio de publicación World Wide Web',
+          description: 'Proporciona conectividad web y administración a través de IIS.',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+        {
+          name: 'Dnscache',
+          displayName: 'Cliente DNS',
+          description: 'Resuelve y almacena en caché nombres DNS.',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+      ],
+      dnsCache: {},
+      commandHistory: [],
+      browserVisitedUrls: [],
+    },
+    'KICKS-SERVER02': {
+      id: 'KICKS-SERVER02',
+      hostname: 'KICKS-SERVER02',
+      roleLabel: 'Windows Server · DNS Secundario (Esclavo)',
+      os: 'Windows Server 2022',
+      rolesInstalled: { dns: false, iis: false },
+      network: {
+        adapterName: 'Ethernet0',
+        dhcpEnabled: false,
+        ipAddress: '192.168.10.11',
+        subnetMask: '255.255.255.0',
+        gateway: '192.168.10.1',
+        dnsPreferred: '192.168.10.10',
+        dnsAlternate: '127.0.0.1',
+      },
+      files: createBaseFiles(true),
+      dnsZones: [],
+      iis: {
+        siteName: 'Default Web Site',
+        physicalPath: 'C:\\inetpub\\wwwroot',
+        port: 80,
+        status: 'Detenido',
+      },
+      services: [
+        {
+          name: 'Dnscache',
+          displayName: 'Cliente DNS',
+          description: 'Resuelve y almacena en caché nombres DNS.',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+      ],
+      dnsCache: {},
+      commandHistory: [],
+      browserVisitedUrls: [],
+    },
+    'KICKS-CLI01': {
+      id: 'KICKS-CLI01',
+      hostname: 'KICKS-CLI01',
+      roleLabel: 'Cliente Windows 11',
+      os: 'Windows 11 Pro',
+      rolesInstalled: { dns: false, iis: false },
+      network: {
+        adapterName: 'Ethernet0',
+        dhcpEnabled: false,
+        ipAddress: '192.168.10.20',
+        subnetMask: '255.255.255.0',
+        gateway: '192.168.10.1',
+        dnsPreferred: '192.168.10.10',
+        dnsAlternate: '',
+      },
+      files: createBaseFiles(false),
+      dnsZones: [],
+      iis: {
+        siteName: 'N/A',
+        physicalPath: '',
+        port: 80,
+        status: 'Detenido',
+      },
+      services: [
+        {
+          name: 'Dnscache',
+          displayName: 'Cliente DNS',
+          description: 'Resuelve y almacena en caché nombres DNS.',
+          status: 'En ejecución',
+          startupType: 'Automático',
+        },
+      ],
+      dnsCache: {},
+      commandHistory: [],
+      browserVisitedUrls: [],
+    },
+  };
+}
+
+export const TALLER1_STEPS: LabStep[] = [
+  {
+    id: 't1-s1',
+    workshop: 'taller1',
+    number: 1,
+    title: 'Estructura de directorios en los tres equipos',
+    targetVms: ['SRV-PADRE', 'SRV-DELEGADO', 'CLI-WIN11'],
+    summary: 'Prepara las carpetas de trabajo del proyecto en los servidores y el cliente.',
+    instructions: [
+      'En SRV-PADRE, abre el Explorador de archivos y crea C:\\Proyecto_Red\\Web, C:\\Proyecto_Red\\Config y C:\\Proyecto_Red\\Evidencias.',
+      'Cambia a SRV-DELEGADO y crea la carpeta C:\\Proyecto_Red\\Evidencias.',
+      'Cambia a CLI-WIN11 y crea la carpeta C:\\Taller_Cliente\\Evidencias.',
+    ],
+    commonPitfall: 'Revisa que las rutas coincidan exactamente (por ejemplo, Proyecto_Red con guion bajo y sin espacios).',
+    recommendedTool: 'explorer',
+    validate: (vms) => {
+      const p = vms['SRV-PADRE'];
+      const d = vms['SRV-DELEGADO'];
+      const c = vms['CLI-WIN11'];
+      const missing: string[] = [];
+      if (!hasFolder(p, 'C:\\Proyecto_Red\\Web')) missing.push('SRV-PADRE: C:\\Proyecto_Red\\Web');
+      if (!hasFolder(p, 'C:\\Proyecto_Red\\Config')) missing.push('SRV-PADRE: C:\\Proyecto_Red\\Config');
+      if (!hasFolder(p, 'C:\\Proyecto_Red\\Evidencias')) missing.push('SRV-PADRE: C:\\Proyecto_Red\\Evidencias');
+      if (!hasFolder(d, 'C:\\Proyecto_Red\\Evidencias')) missing.push('SRV-DELEGADO: C:\\Proyecto_Red\\Evidencias');
+      if (!hasFolder(c, 'C:\\Taller_Cliente\\Evidencias')) missing.push('CLI-WIN11: C:\\Taller_Cliente\\Evidencias');
+
+      if (missing.length > 0) {
+        return {
+          passed: false,
+          message: `Faltan ${missing.length} carpeta(s) por crear.`,
+          errorTitle: 'Estructura de directorios incompleta',
+          errorDetail: `Pendiente: ${missing.join(' · ')}`,
+          hint: 'Usa el botón "Nueva carpeta" dentro del Explorador de archivos o el comando mkdir en Símbolo del sistema.',
+        };
+      }
+      return { passed: true, message: 'Estructura de directorios creada correctamente en los 3 equipos.' };
+    },
+  },
+  {
+    id: 't1-s2',
+    workshop: 'taller1',
+    number: 2,
+    title: 'Archivo HOSTS en CLI-WIN11 como Administrador',
+    targetVms: ['CLI-WIN11'],
+    summary: 'Añade una entrada estática de prueba en el archivo hosts local con privilegios elevados.',
+    instructions: [
+      'En CLI-WIN11, abre el menú Inicio, haz clic derecho sobre Bloc de notas y selecciona "Ejecutar como administrador".',
+      'En Archivo → Abrir, navega a C:\\Windows\\System32\\drivers\\etc, cambia el filtro a "Todos los archivos (*.*)" y abre hosts.',
+      'Añade al final la línea: 192.168.10.10 prueba.pixel.local y guarda el archivo.',
+    ],
+    commonPitfall: 'Si abres el Bloc de notas sin permisos de Administrador, Windows bloqueará el guardado con un diálogo de error de permisos.',
+    recommendedTool: 'notepad',
+    validate: (vms) => {
+      const c = vms['CLI-WIN11'];
+      const hosts = getFile(c, 'C:\\Windows\\System32\\drivers\\etc\\hosts');
+      const content = hosts?.content || '';
+      const hasEntry = content
+        .split(/\r?\n/)
+        .some((l) => {
+          const clean = l.split('#')[0].trim();
+          return /^192\.168\.10\.10\s+prueba\.pixel\.local\b/i.test(clean);
+        });
+      if (!hasEntry) {
+        return {
+          passed: false,
+          message: 'El archivo hosts de CLI-WIN11 aún no contiene la entrada requerida.',
+          errorTitle: 'Entrada HOSTS no encontrada',
+          errorDetail: 'No se detectó "192.168.10.10 prueba.pixel.local" en C:\\Windows\\System32\\drivers\\etc\\hosts.',
+          hint: 'Recuerda pulsar clic derecho → "Ejecutar como administrador" en Bloc de notas antes de abrir y guardar hosts.',
+        };
+      }
+      return { passed: true, message: 'Archivo hosts guardado con éxito en CLI-WIN11.' };
+    },
+  },
+  {
+    id: 't1-s3',
+    workshop: 'taller1',
+    number: 3,
+    title: 'Instalación de roles DNS e IIS en SRV-PADRE',
+    targetVms: ['SRV-PADRE'],
+    summary: 'Instala los roles Servidor DNS y Servidor web (IIS) mediante el Administrador del Servidor.',
+    instructions: [
+      'En SRV-PADRE, abre el Administrador del Servidor.',
+      'Inicia "Agregar roles y características" y avanza hasta Selección de roles de servidor.',
+      'Marca "Servidor DNS" y "Servidor web (IIS)" aceptando las características administrativas requeridas y completa la instalación.',
+    ],
+    commonPitfall: 'Olvidar marcar uno de los dos roles hará que el puerto 53 (DNS) o el 80 (HTTP) no queden escuchando (LISTENING).',
+    recommendedTool: 'server-manager',
+    validate: (vms) => {
+      const p = vms['SRV-PADRE'];
+      if (!p.rolesInstalled.dns || !p.rolesInstalled.iis) {
+        const faltan = [
+          !p.rolesInstalled.dns ? 'Servidor DNS' : null,
+          !p.rolesInstalled.iis ? 'Servidor web (IIS)' : null,
+        ].filter(Boolean);
+        return {
+          passed: false,
+          message: `Falta instalar: ${faltan.join(' y ')}.`,
+          errorTitle: 'Roles de servidor incompletos',
+          errorDetail: `En SRV-PADRE aún no están instalados: ${faltan.join(', ')}.`,
+          hint: 'Abre "Administrador del Servidor" → "Agregar roles y características" y marca ambos roles.',
+        };
+      }
+      return { passed: true, message: 'Roles Servidor DNS y Servidor web (IIS) instalados en SRV-PADRE.' };
+    },
+  },
+  {
+    id: 't1-s4',
+    workshop: 'taller1',
+    number: 4,
+    title: 'Portal HTML y Ruta Física en IIS (inetmgr.exe)',
+    targetVms: ['SRV-PADRE'],
+    summary: 'Crea el portal web corporativo de Empresa Pixel y apunta IIS hacia C:\\Proyecto_Red\\Web.',
+    instructions: [
+      'En SRV-PADRE, abre Bloc de notas y escribe un documento HTML5 válido para Empresa Pixel (por ejemplo, con <h1>Empresa Pixel - Portal Corporativo</h1>).',
+      'Guárdalo en C:\\Proyecto_Red\\Web\\index.html cambiando "Tipo" a "Todos los archivos (*.*)" para evitar que se guarde como index.html.txt.',
+      'Abre el Administrador de IIS (inetmgr.exe), selecciona Sitios → Default Web Site → Configuración avanzada y cambia la Ruta física a C:\\Proyecto_Red\\Web.',
+    ],
+    commonPitfall: 'Si guardas como index.html.txt o dejas C:\\inetpub\\wwwroot en IIS, el cliente verá error HTTP 403.14 o la página azul por defecto de IIS.',
+    recommendedTool: 'iis-manager',
+    validate: (vms) => {
+      const p = vms['SRV-PADRE'];
+      const txtFile = getFile(p, 'C:\\Proyecto_Red\\Web\\index.html.txt');
+      const htmlFile = getFile(p, 'C:\\Proyecto_Red\\Web\\index.html');
+      if (txtFile && !htmlFile) {
+        return {
+          passed: false,
+          message: 'Se detectó index.html.txt en lugar de index.html.',
+          errorTitle: 'Extensión oculta .txt detectada',
+          errorDetail: 'El archivo se guardó como C:\\Proyecto_Red\\Web\\index.html.txt. Esto provocará HTTP 403.14 - Forbidden en IIS.',
+          hint: 'Guarda de nuevo desde Bloc de notas eligiendo Tipo: "Todos los archivos (*.*)" y nombre "index.html".',
+        };
+      }
+      if (!htmlFile) {
+        return {
+          passed: false,
+          message: 'Falta el archivo C:\\Proyecto_Red\\Web\\index.html.',
+          errorTitle: 'Archivo index.html no encontrado',
+          errorDetail: 'Crea index.html en C:\\Proyecto_Red\\Web usando el Bloc de notas.',
+          hint: 'Usa Guardar como → Tipo: Todos los archivos (*.*) → C:\\Proyecto_Red\\Web\\index.html.',
+        };
+      }
+      if (p.iis.physicalPath.trim().toLowerCase() !== 'c:\\proyecto_red\\web') {
+        return {
+          passed: false,
+          message: 'La Ruta física de Default Web Site sigue apuntando a otra carpeta.',
+          errorTitle: 'Ruta física de IIS incorrecta',
+          errorDetail: `Ruta actual: ${p.iis.physicalPath}. Debe ser C:\\Proyecto_Red\\Web.`,
+          hint: 'En Administrador de IIS → Sitios → Default Web Site → Configuración avanzada → Ruta física.',
+        };
+      }
+      return { passed: true, message: 'Portal index.html y Ruta física de IIS configurados correctamente.' };
+    },
+  },
+  {
+    id: 't1-s5',
+    workshop: 'taller1',
+    number: 5,
+    title: 'Zonas Directa e Inversa en Administrador de DNS',
+    targetVms: ['SRV-PADRE'],
+    summary: 'Crea la zona primaria directa pixel.local y la zona primaria inversa 192.168.10.',
+    instructions: [
+      'En SRV-PADRE, abre el Administrador de DNS (dnsmgmt.msc).',
+      'En "Zonas de búsqueda directa", crea una Zona principal llamada pixel.local con "No permitir actualizaciones dinámicas".',
+      'En "Zonas de búsqueda inversa", crea una Zona principal IPv4 introduciendo únicamente los 3 octetos del ID de red: 192.168.10 (resultará 10.168.192.in-addr.arpa).',
+    ],
+    commonPitfall: 'No introduzcas los 4 octetos (192.168.10.0) en el ID de red ni habilites actualizaciones dinámicas no seguras.',
+    recommendedTool: 'dns-manager',
+    validate: (vms) => {
+      const p = vms['SRV-PADRE'];
+      const fwd = p.dnsZones.find(
+        (z) => z.direction === 'forward' && z.name.toLowerCase() === 'pixel.local'
+      );
+      const rev = p.dnsZones.find(
+        (z) => z.direction === 'reverse' && z.name.toLowerCase() === '10.168.192.in-addr.arpa'
+      );
+      if (!fwd) {
+        return {
+          passed: false,
+          message: 'Falta crear la zona directa pixel.local.',
+          errorTitle: 'Zona directa ausente',
+          errorDetail: 'Crea una Zona principal en Zonas de búsqueda directa con el nombre pixel.local.',
+          hint: 'Clic derecho o botón "Nueva zona" sobre Zonas de búsqueda directa en dnsmgmt.msc.',
+        };
+      }
+      if (fwd.dynamicUpdates !== 'none') {
+        return {
+          passed: false,
+          message: 'La zona pixel.local debe tener "No permitir actualizaciones dinámicas".',
+          errorTitle: 'Actualización dinámica insegura',
+          errorDetail: 'Para este entorno sin Active Directory, debes seleccionar "No permitir actualizaciones dinámicas".',
+          hint: 'Revisa las propiedades de la zona pixel.local o recréala seleccionando No permitir actualizaciones dinámicas.',
+        };
+      }
+      if (!rev) {
+        return {
+          passed: false,
+          message: 'Falta crear la zona inversa 10.168.192.in-addr.arpa.',
+          errorTitle: 'Zona inversa ausente o mal formada',
+          errorDetail: 'Crea una Zona principal en Zonas de búsqueda inversa introduciendo el ID de red 192.168.10.',
+          hint: 'Solo debes escribir 3 octetos: 192.168.10.',
+        };
+      }
+      return { passed: true, message: 'Zonas directa pixel.local e inversa 10.168.192.in-addr.arpa creadas.' };
+    },
+  },
+  {
+    id: 't1-s6',
+    workshop: 'taller1',
+    number: 6,
+    title: 'Registros A (+PTR), CNAME y MX en pixel.local',
+    targetVms: ['SRV-PADRE'],
+    summary: 'Añade los registros de recurso necesarios para el servidor web y correo corporativo.',
+    instructions: [
+      'En la zona pixel.local, crea un Host nuevo (A) con nombre srv-web, IP 192.168.10.10 y marca la casilla "Crear registro de puntero (PTR) asociado".',
+      'Crea un Alias nuevo (CNAME) llamado www que apunte al FQDN srv-web.pixel.local.',
+      'Crea un registro Intercambiador de correo (MX) dejando el host secundario en blanco, FQDN srv-web.pixel.local. y prioridad 10.',
+    ],
+    commonPitfall: 'Si olvidas marcar la casilla PTR al crear el registro A, la resolución inversa nslookup 192.168.10.10 fallará.',
+    recommendedTool: 'dns-manager',
+    validate: (vms) => {
+      const p = vms['SRV-PADRE'];
+      const fwd = p.dnsZones.find((z) => z.name.toLowerCase() === 'pixel.local');
+      const rev = p.dnsZones.find((z) => z.name.toLowerCase() === '10.168.192.in-addr.arpa');
+      if (!fwd || !rev) {
+        return {
+          passed: false,
+          message: 'Debes completar primero las zonas DNS del paso 5.',
+          errorTitle: 'Zonas no encontradas',
+        };
+      }
+      const hasA = fwd.records.some(
+        (r) => r.type === 'A' && r.name.toLowerCase() === 'srv-web' && r.data === '192.168.10.10'
+      );
+      const hasPtr = rev.records.some(
+        (r) => r.type === 'PTR' && r.name === '10' && r.data.toLowerCase().startsWith('srv-web.pixel.local')
+      );
+      const hasCname = fwd.records.some(
+        (r) => r.type === 'CNAME' && r.name.toLowerCase() === 'www' && r.data.toLowerCase().startsWith('srv-web.pixel.local')
+      );
+      const hasMx = fwd.records.some(
+        (r) =>
+          r.type === 'MX' &&
+          (r.name === '' || r.name === '(igual que la carpeta principal)' || r.name === '@') &&
+          r.data.toLowerCase().startsWith('srv-web.pixel.local') &&
+          (r.priority ?? 10) === 10
+      );
+
+      if (!hasA) {
+        return {
+          passed: false,
+          message: 'Falta el registro Host (A) srv-web → 192.168.10.10.',
+          errorTitle: 'Registro A faltante',
+          hint: 'En pixel.local pulsa "Host nuevo (A)", escribe srv-web y 192.168.10.10.',
+        };
+      }
+      if (!hasPtr) {
+        return {
+          passed: false,
+          message: 'Falta el registro PTR asociado en la zona inversa.',
+          errorTitle: 'Registro PTR ausente',
+          errorDetail: 'No se encontró el puntero PTR para 192.168.10.10 en 10.168.192.in-addr.arpa.',
+          hint: 'Marca "Crear registro de puntero (PTR) asociado" al crear el Host A, o crea un PTR manual en la zona inversa.',
+        };
+      }
+      if (!hasCname) {
+        return {
+          passed: false,
+          message: 'Falta el alias CNAME www → srv-web.pixel.local.',
+          errorTitle: 'Registro CNAME faltante',
+        };
+      }
+      if (!hasMx) {
+        return {
+          passed: false,
+          message: 'Falta el registro MX con host secundario en blanco, srv-web.pixel.local. y prioridad 10.',
+          errorTitle: 'Registro MX faltante',
+        };
+      }
+      return { passed: true, message: 'Registros A, PTR, CNAME y MX configurados correctamente.' };
+    },
+  },
+  {
+    id: 't1-s7',
+    workshop: 'taller1',
+    number: 7,
+    title: 'Configuración TCP/IPv4 en CLI-WIN11 y SRV-DELEGADO',
+    targetVms: ['CLI-WIN11', 'SRV-DELEGADO'],
+    summary: 'Asigna direccionamiento IPv4 estático y apunta el DNS Preferido a SRV-PADRE (192.168.10.10).',
+    instructions: [
+      'En CLI-WIN11, abre Conexiones de red (ncpa.cpl) → Ethernet0 → Propiedades → IPv4. Configura IP 192.168.10.30, Máscara 255.255.255.0, Puerta de enlace 192.168.10.1 y DNS Preferido 192.168.10.10.',
+      'Cambia a SRV-DELEGADO y configura en ncpa.cpl la IP 192.168.10.20, Máscara 255.255.255.0, Puerta de enlace 192.168.10.1 y DNS Preferido 192.168.10.10.',
+    ],
+    commonPitfall: 'Dejar el DNS en blanco o usar un DNS externo (como 8.8.8.8) impedirá resolver el dominio interno pixel.local.',
+    recommendedTool: 'network-settings',
+    validate: (vms) => {
+      const cli = vms['CLI-WIN11'].network;
+      const del = vms['SRV-DELEGADO'].network;
+      const errs: string[] = [];
+      if (cli.dhcpEnabled || cli.ipAddress !== '192.168.10.30' || cli.subnetMask !== '255.255.255.0' || cli.gateway !== '192.168.10.1' || cli.dnsPreferred !== '192.168.10.10') {
+        errs.push('CLI-WIN11 (esperado: 192.168.10.30 / 255.255.255.0 / GW 192.168.10.1 / DNS 192.168.10.10)');
+      }
+      if (del.dhcpEnabled || del.ipAddress !== '192.168.10.20' || del.subnetMask !== '255.255.255.0' || del.gateway !== '192.168.10.1' || del.dnsPreferred !== '192.168.10.10') {
+        errs.push('SRV-DELEGADO (esperado: 192.168.10.20 / 255.255.255.0 / GW 192.168.10.1 / DNS 192.168.10.10)');
+      }
+      if (errs.length > 0) {
+        return {
+          passed: false,
+          message: 'Configuración TCP/IPv4 incompleta o incorrecta.',
+          errorTitle: 'Error en adaptador Ethernet0',
+          errorDetail: `Revisa: ${errs.join(' · ')}`,
+          hint: 'Abre Conexiones de red (ncpa.cpl), entra en Propiedades de Ethernet0 → TCP/IPv4.',
+        };
+      }
+      return { passed: true, message: 'Red IPv4 y DNS preferido configurados en CLI-WIN11 y SRV-DELEGADO.' };
+    },
+  },
+  {
+    id: 't1-s8',
+    workshop: 'taller1',
+    number: 8,
+    title: 'Verificación en consola CMD y navegador web',
+    targetVms: ['CLI-WIN11', 'SRV-PADRE'],
+    summary: 'Comprueba la resolución directa e inversa, los puertos en escucha y el acceso al portal.',
+    instructions: [
+      'En CLI-WIN11, abre Símbolo del sistema (cmd.exe) y ejecuta: ipconfig /flushdns, nslookup www.pixel.local y nslookup 192.168.10.10.',
+      'En SRV-PADRE, abre cmd.exe y verifica los puertos con: netstat -ano | findstr :53 y netstat -ano | findstr :80.',
+      'En CLI-WIN11, abre Microsoft Edge y navega a http://www.pixel.local para visualizar el portal de Empresa Pixel.',
+    ],
+    commonPitfall: 'Si el navegador muestra HTTP 403.14 o la página por defecto de IIS, vuelve al paso 4 para corregir la Ruta física o la extensión .txt.',
+    recommendedTool: 'cmd',
+    validate: (vms, log) => {
+      const cli = vms['CLI-WIN11'];
+      const srv = vms['SRV-PADRE'];
+      const hasFlush = cli.commandHistory.some((c) => /ipconfig\s+\/flushdns/i.test(c));
+      const hasFwdLookup = cli.commandHistory.some((c) => /nslookup\s+www\.pixel\.local/i.test(c));
+      const hasRevLookup = cli.commandHistory.some((c) => /nslookup\s+192\.168\.10\.10/i.test(c));
+      const hasNet53 = srv.commandHistory.some((c) => /netstat.*:53/i.test(c));
+      const hasNet80 = srv.commandHistory.some((c) => /netstat.*:80/i.test(c));
+      const loadedWeb = log.edgeLoadedUrls.some((u) => /www\.pixel\.local/i.test(u));
+
+      const missing: string[] = [];
+      if (!hasFlush) missing.push('ipconfig /flushdns en CLI-WIN11');
+      if (!hasFwdLookup) missing.push('nslookup www.pixel.local en CLI-WIN11');
+      if (!hasRevLookup) missing.push('nslookup 192.168.10.10 en CLI-WIN11');
+      if (!hasNet53) missing.push('netstat -ano | findstr :53 en SRV-PADRE');
+      if (!hasNet80) missing.push('netstat -ano | findstr :80 en SRV-PADRE');
+      if (!loadedWeb) missing.push('cargar http://www.pixel.local correctamente en Edge');
+
+      if (!isDnsServiceListening(srv) || !isIisServiceListening(srv)) {
+        return {
+          passed: false,
+          message: 'El servidor DNS o IIS en SRV-PADRE no están activos.',
+          errorTitle: 'Servicios no activos',
+        };
+      }
+
+      if (missing.length > 0) {
+        return {
+          passed: false,
+          message: `Faltan comprobaciones finales (${missing.length}).`,
+          errorTitle: 'Verificación pendiente',
+          errorDetail: `Por completar: ${missing.join(' · ')}`,
+          hint: 'Ejecuta los comandos indicados en cmd.exe y abre http://www.pixel.local en Microsoft Edge desde CLI-WIN11.',
+        };
+      }
+      return { passed: true, message: 'Taller 1 superado: DNS Primario, IIS y cliente verificados al 100 %.' };
+    },
+  },
+];
+
+export const TALLER2_STEPS: LabStep[] = [
+  {
+    id: 't2-s1',
+    workshop: 'taller2',
+    number: 1,
+    title: 'Estructura de directorios en KICKS',
+    targetVms: ['KICKS-SERVER01', 'KICKS-SERVER02', 'KICKS-CLI01'],
+    summary: 'Crea las carpetas de proyecto, registros y evidencias en los tres nodos de Empresa Kicks.',
+    instructions: [
+      'En KICKS-SERVER01, crea C:\\Proyecto_Red\\Config, Web, Logs y Evidencias.',
+      'En KICKS-SERVER02, crea C:\\Proyecto_Red\\Config, Logs y Evidencias.',
+      'En KICKS-CLI01, crea C:\\Taller_Cliente\\Evidencias.',
+    ],
+    commonPitfall: 'Comprueba que KICKS-SERVER02 tiene Config, Logs y Evidencias dentro de C:\\Proyecto_Red.',
+    recommendedTool: 'explorer',
+    validate: (vms) => {
+      const s1 = vms['KICKS-SERVER01'];
+      const s2 = vms['KICKS-SERVER02'];
+      const c1 = vms['KICKS-CLI01'];
+      const missing: string[] = [];
+      for (const sub of ['Config', 'Web', 'Logs', 'Evidencias']) {
+        if (!hasFolder(s1, `C:\\Proyecto_Red\\${sub}`)) missing.push(`KICKS-SERVER01: C:\\Proyecto_Red\\${sub}`);
+      }
+      for (const sub of ['Config', 'Logs', 'Evidencias']) {
+        if (!hasFolder(s2, `C:\\Proyecto_Red\\${sub}`)) missing.push(`KICKS-SERVER02: C:\\Proyecto_Red\\${sub}`);
+      }
+      if (!hasFolder(c1, 'C:\\Taller_Cliente\\Evidencias')) missing.push('KICKS-CLI01: C:\\Taller_Cliente\\Evidencias');
+
+      if (missing.length > 0) {
+        return {
+          passed: false,
+          message: `Faltan ${missing.length} carpeta(s).`,
+          errorTitle: 'Directorios incompletos',
+          errorDetail: missing.join(' · '),
+        };
+      }
+      return { passed: true, message: 'Estructura de directorios creada en KICKS-SERVER01, SERVER02 y CLI01.' };
+    },
+  },
+  {
+    id: 't2-s2',
+    workshop: 'taller2',
+    number: 2,
+    title: 'IIS e Intranet Corporativa en KICKS-SERVER01',
+    targetVms: ['KICKS-SERVER01'],
+    summary: 'Instala el rol IIS, crea el archivo HTML de la intranet y enlaza la Ruta física.',
+    instructions: [
+      'En KICKS-SERVER01, abre Administrador del Servidor e instala el rol "Servidor web (IIS)".',
+      'Crea con Bloc de notas el archivo C:\\Proyecto_Red\\Web\\index.html que incluya el texto "KICKS STORE - INTRANET CORPORATIVA" (seleccionando "Todos los archivos (*.*)").',
+      'En Administrador de IIS (inetmgr.exe) → Default Web Site → Configuración avanzada, establece Ruta física = C:\\Proyecto_Red\\Web.',
+    ],
+    commonPitfall: 'Asegúrate de que el texto "KICKS STORE - INTRANET CORPORATIVA" aparezca en el HTML y no guardes con extensión .txt.',
+    recommendedTool: 'server-manager',
+    validate: (vms) => {
+      const s1 = vms['KICKS-SERVER01'];
+      if (!s1.rolesInstalled.iis) {
+        return {
+          passed: false,
+          message: 'Falta instalar el rol Servidor web (IIS) en KICKS-SERVER01.',
+          errorTitle: 'Rol IIS no instalado',
+        };
+      }
+      const html = getFile(s1, 'C:\\Proyecto_Red\\Web\\index.html');
+      if (!html || !/KICKS STORE/i.test(html.content || '')) {
+        return {
+          passed: false,
+          message: 'Falta C:\\Proyecto_Red\\Web\\index.html con el título "KICKS STORE - INTRANET CORPORATIVA".',
+          errorTitle: 'Intranet HTML incompleta',
+          hint: 'Abre Bloc de notas en KICKS-SERVER01 y guarda C:\\Proyecto_Red\\Web\\index.html con el título de KICKS STORE.',
+        };
+      }
+      if (s1.iis.physicalPath.trim().toLowerCase() !== 'c:\\proyecto_red\\web') {
+        return {
+          passed: false,
+          message: 'La Ruta física de Default Web Site debe apuntar a C:\\Proyecto_Red\\Web.',
+          errorTitle: 'Ruta física IIS incorrecta',
+        };
+      }
+      return { passed: true, message: 'Rol IIS e Intranet Kicks desplegados en KICKS-SERVER01.' };
+    },
+  },
+  {
+    id: 't2-s3',
+    workshop: 'taller2',
+    number: 3,
+    title: 'Autorizar Transferencia de Zona en KICKS-SERVER01',
+    targetVms: ['KICKS-SERVER01'],
+    summary: 'Permite que KICKS-SERVER02 (192.168.10.11) replique la zona kicks.local.',
+    instructions: [
+      'En KICKS-SERVER01, abre el Administrador de DNS (dnsmgmt.msc).',
+      'Haz clic derecho o pulsa Propiedades sobre la zona directa kicks.local.',
+      'Ve a la pestaña "Transferencia de zonas", marca "Permitir transferencias de zona" → "Solo a los siguientes servidores" y añade 192.168.10.11.',
+    ],
+    commonPitfall: 'Si no autorizas la IP 192.168.10.11, el servidor secundario mostrará la pantalla roja de transferencia rechazada por el maestro.',
+    recommendedTool: 'dns-manager',
+    validate: (vms) => {
+      const s1 = vms['KICKS-SERVER01'];
+      const z = s1.dnsZones.find((x) => x.name.toLowerCase() === 'kicks.local');
+      if (!z || !z.transferAllowed || z.transferMode !== 'specific' || !z.allowedServers.includes('192.168.10.11')) {
+        return {
+          passed: false,
+          message: 'La zona kicks.local aún no autoriza la transferencia exclusivamente a 192.168.10.11.',
+          errorTitle: 'Transferencia de zona no autorizada',
+          errorDetail: 'Configura Propiedades de kicks.local → Transferencia de zonas → Solo a los siguientes servidores → 192.168.10.11.',
+        };
+      }
+      return { passed: true, message: 'Transferencia de zonas autorizada para 192.168.10.11.' };
+    },
+  },
+  {
+    id: 't2-s4',
+    workshop: 'taller2',
+    number: 4,
+    title: 'Rol DNS y Zona Secundaria en KICKS-SERVER02',
+    targetVms: ['KICKS-SERVER02'],
+    summary: 'Instala DNS en el servidor esclavo, crea la zona secundaria kicks.local y replica desde el maestro.',
+    instructions: [
+      'En KICKS-SERVER02, instala el rol Servidor DNS desde Administrador del Servidor.',
+      'Abre dnsmgmt.msc y crea una "Zona secundaria" en Zonas de búsqueda directa llamada kicks.local, indicando como servidor maestro 192.168.10.10.',
+      'Pulsa "Transferir desde maestro" sobre kicks.local y comprueba en Explorador de archivos que se ha generado el archivo de solo lectura C:\\Windows\\System32\\dns\\kicks.local.dns.',
+    ],
+    commonPitfall: 'Si el maestro no tenía autorizada la IP 192.168.10.11, aquí aparecerá el error rojo de Windows DNS "Transferencia de zona rechazada por el servidor maestro".',
+    recommendedTool: 'dns-manager',
+    validate: (vms) => {
+      const s2 = vms['KICKS-SERVER02'];
+      if (!s2.rolesInstalled.dns) {
+        return {
+          passed: false,
+          message: 'Falta instalar el rol Servidor DNS en KICKS-SERVER02.',
+          errorTitle: 'Rol DNS ausente en SERVER02',
+        };
+      }
+      const sec = s2.dnsZones.find((z) => z.name.toLowerCase() === 'kicks.local' && z.zoneType === 'secondary');
+      if (!sec) {
+        return {
+          passed: false,
+          message: 'Falta crear la zona secundaria kicks.local en KICKS-SERVER02.',
+          errorTitle: 'Zona secundaria ausente',
+        };
+      }
+      if (sec.loadError) {
+        return {
+          passed: false,
+          message: 'La zona secundaria presenta un error de carga.',
+          errorTitle: 'Zona no cargada por el servidor DNS',
+          errorDetail: sec.loadError,
+          hint: 'Autoriza 192.168.10.11 en KICKS-SERVER01 y luego pulsa "Transferir desde maestro" en KICKS-SERVER02.',
+        };
+      }
+      const dnsFile = getFile(s2, 'C:\\Windows\\System32\\dns\\kicks.local.dns');
+      if (!dnsFile) {
+        return {
+          passed: false,
+          message: 'Aún no se ha transferido la réplica de zona.',
+          errorTitle: 'Archivo kicks.local.dns no generado',
+          hint: 'Selecciona la zona kicks.local en KICKS-SERVER02 y pulsa "Transferir desde maestro".',
+        };
+      }
+      return { passed: true, message: 'Zona secundaria kicks.local sincronizada y archivo kicks.local.dns verificado.' };
+    },
+  },
+  {
+    id: 't2-s5',
+    workshop: 'taller2',
+    number: 5,
+    title: 'Configuración DNS Redundante en KICKS-CLI01',
+    targetVms: ['KICKS-CLI01'],
+    summary: 'Añade el servidor DNS Secundario (192.168.10.11) como DNS Alternativo en el cliente.',
+    instructions: [
+      'En KICKS-CLI01, abre Conexiones de red (ncpa.cpl) → Ethernet0 → Propiedades → TCP/IPv4.',
+      'Verifica que el Servidor DNS preferido es 192.168.10.10 y configura el Servidor DNS alternativo con 192.168.10.11.',
+    ],
+    commonPitfall: 'Sin DNS Alternativo, el cliente perderá conectividad de nombres en cuanto caiga SERVER01.',
+    recommendedTool: 'network-settings',
+    validate: (vms) => {
+      const net = vms['KICKS-CLI01'].network;
+      if (net.dnsPreferred !== '192.168.10.10' || net.dnsAlternate !== '192.168.10.11') {
+        return {
+          passed: false,
+          message: 'El cliente debe tener DNS Preferido 192.168.10.10 y DNS Alternativo 192.168.10.11.',
+          errorTitle: 'DNS redundante no configurado',
+        };
+      }
+      return { passed: true, message: 'DNS Preferido y Alternativo configurados en KICKS-CLI01.' };
+    },
+  },
+  {
+    id: 't2-s6',
+    workshop: 'taller2',
+    number: 6,
+    title: 'Simulación de caída y tolerancia a fallos',
+    targetVms: ['KICKS-SERVER01', 'KICKS-CLI01'],
+    summary: 'Detén el DNS primario para comprobar la conmutación automática al secundario y restáuralo después.',
+    instructions: [
+      'En KICKS-SERVER01, abre Servicios (services.msc), busca "Servidor DNS" y pulsa "Detener".',
+      'En KICKS-CLI01, ejecuta en cmd.exe: ipconfig /flushdns y nslookup www.kicks.local. Observa el timeout en 192.168.10.10 y la respuesta automática desde 192.168.10.11.',
+      'Abre http://www.kicks.local en Microsoft Edge desde KICKS-CLI01 para comprobar que la intranet sigue accesible.',
+      'Finalmente, vuelve a KICKS-SERVER01 → services.msc e "Iniciar" de nuevo el servicio Servidor DNS.',
+    ],
+    commonPitfall: 'No olvides volver a iniciar el servicio Servidor DNS en KICKS-SERVER01 al terminar la prueba de caída.',
+    recommendedTool: 'services',
+    validate: (vms, log) => {
+      const s1 = vms['KICKS-SERVER01'];
+      const c1 = vms['KICKS-CLI01'];
+      const dnsSvc = s1.services.find((s) => s.name === 'DNS');
+      if (!s1.dnsStoppedOnce) {
+        return {
+          passed: false,
+          message: 'Aún no has detenido el servicio "Servidor DNS" en KICKS-SERVER01 para simular la caída.',
+          errorTitle: 'Prueba de caída pendiente',
+        };
+      }
+      if (!log.failoverObservedInCli) {
+        return {
+          passed: false,
+          message: 'Ejecuta nslookup www.kicks.local en KICKS-CLI01 mientras SERVER01 está caído para comprobar la conmutación.',
+          errorTitle: 'Conmutación por error no probada',
+        };
+      }
+      const loadedWeb = log.edgeLoadedUrls.some((u) => /www\.kicks\.local/i.test(u));
+      if (!loadedWeb) {
+        return {
+          passed: false,
+          message: 'Abre http://www.kicks.local en Microsoft Edge desde KICKS-CLI01.',
+          errorTitle: 'Verificación web pendiente',
+        };
+      }
+      if (!dnsSvc || dnsSvc.status !== 'En ejecución') {
+        return {
+          passed: false,
+          message: 'Vuelve a iniciar el servicio "Servidor DNS" en KICKS-SERVER01.',
+          errorTitle: 'Servicio DNS primario aún detenido',
+          hint: 'En KICKS-SERVER01 → services.msc → Servidor DNS → Iniciar.',
+        };
+      }
+      return { passed: true, message: 'Tolerancia a fallos validada y servicio primario restaurado.' };
+    },
+  },
+  {
+    id: 't2-s7',
+    workshop: 'taller2',
+    number: 7,
+    title: 'Reto de ampliación: CNAME tienda y serie SOA',
+    targetVms: ['KICKS-SERVER01', 'KICKS-SERVER02', 'KICKS-CLI01'],
+    summary: 'Crea un nuevo alias en el primario, fuerza la actualización en el secundario y verifica desde el cliente.',
+    instructions: [
+      'En KICKS-SERVER01 (dnsmgmt.msc), añade en kicks.local un Alias (CNAME) llamado tienda que apunte a intranet.kicks.local. (incrementará el número de serie SOA).',
+      'En KICKS-SERVER02 (dnsmgmt.msc), selecciona la zona secundaria kicks.local y pulsa "Transferir desde maestro" para sincronizar el nuevo registro.',
+      'En KICKS-CLI01 (cmd.exe), ejecuta: nslookup tienda.kicks.local 192.168.10.11 para confirmar que el secundario ya resuelve tienda.',
+    ],
+    commonPitfall: 'Si no actualizas la zona en KICKS-SERVER02, el servidor secundario seguirá teniendo la versión SOA anterior sin el registro tienda.',
+    recommendedTool: 'dns-manager',
+    validate: (vms) => {
+      const s1 = vms['KICKS-SERVER01'];
+      const s2 = vms['KICKS-SERVER02'];
+      const c1 = vms['KICKS-CLI01'];
+      const z1 = s1.dnsZones.find((z) => z.name.toLowerCase() === 'kicks.local');
+      const z2 = s2.dnsZones.find((z) => z.name.toLowerCase() === 'kicks.local');
+
+      const hasCname1 = z1?.records.some(
+        (r) => r.type === 'CNAME' && r.name.toLowerCase() === 'tienda' && r.data.toLowerCase().startsWith('intranet.kicks.local')
+      );
+      if (!hasCname1) {
+        return {
+          passed: false,
+          message: 'Crea el CNAME tienda → intranet.kicks.local. en KICKS-SERVER01.',
+          errorTitle: 'Registro tienda ausente en SERVER01',
+        };
+      }
+      const hasCname2 = z2?.records.some(
+        (r) => r.type === 'CNAME' && r.name.toLowerCase() === 'tienda'
+      );
+      if (!hasCname2) {
+        return {
+          passed: false,
+          message: 'Sincroniza la zona secundaria en KICKS-SERVER02 pulsando "Transferir desde maestro".',
+          errorTitle: 'Zona secundaria desactualizada',
+        };
+      }
+      const verifiedCli = c1.commandHistory.some((cmd) =>
+        /nslookup\s+tienda\.kicks\.local\s+192\.168\.10\.11/i.test(cmd)
+      );
+      if (!verifiedCli) {
+        return {
+          passed: false,
+          message: 'Ejecuta nslookup tienda.kicks.local 192.168.10.11 en KICKS-CLI01.',
+          errorTitle: 'Verificación final pendiente',
+        };
+      }
+      return { passed: true, message: 'Reto de ampliación superado. ¡Laboratorio completado!' };
+    },
+  },
+];

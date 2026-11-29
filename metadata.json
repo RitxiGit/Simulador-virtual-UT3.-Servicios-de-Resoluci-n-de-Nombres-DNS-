@@ -1,0 +1,6 @@
+{
+  "name": "Simulador SERE UT3: DNS e IIS en Windows Server",
+  "description": "Laboratorio virtual interactivo para la asignatura Servicios en Red (SMR 0227, UT3): despliegue de DNS primario, secundario, IIS y tolerancia a fallos en Windows Server y Windows 11.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
