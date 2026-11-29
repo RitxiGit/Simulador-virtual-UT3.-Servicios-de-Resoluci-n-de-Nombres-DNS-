@@ -21,6 +21,7 @@ interface GuideSidebarProps {
   onSelectVm: (vmId: string) => void;
   onOpenTool: (appId: AppId, options?: { isAdmin?: boolean }) => void;
   onNextStep: () => void;
+  onRecordStepCheck?: (stepId: string, result: StepCheckResult) => void;
 }
 
 export const GuideSidebar: React.FC<GuideSidebarProps> = ({
@@ -33,6 +34,7 @@ export const GuideSidebar: React.FC<GuideSidebarProps> = ({
   onSelectVm,
   onOpenTool,
   onNextStep,
+  onRecordStepCheck,
 }) => {
   const [showHint, setShowHint] = useState(false);
   const [lastCheck, setLastCheck] = useState<StepCheckResult | null>(null);
@@ -50,6 +52,7 @@ export const GuideSidebar: React.FC<GuideSidebarProps> = ({
     const res = step.validate(vms, log);
     setLastCheck(res);
     setModalResult(res);
+    onRecordStepCheck?.(step.id, res);
   };
 
   const toolLabels: Record<AppId, string> = {

@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActiveWorkshop,
   AppId,
   DnsZone,
   FileEntry,
   IisConfig,
+  LabStep,
   NetworkConfig,
   ServiceState,
+  SessionTelemetry,
+  StepCheckResult,
   VirtualMachine,
   WindowInstance,
   WorkshopLog,
@@ -24,6 +27,8 @@ import { TopologyDiagram } from './components/TopologyDiagram';
 import { VirtualDesktop } from './components/VirtualDesktop';
 import { CompletionReportModal } from './components/CompletionReportModal';
 
+const INACTIVITY_THRESHOLD_MS = 3 * 60 * 1000;
+
 function createInitialLog(): WorkshopLog {
   return {
     hostsSavedAsAdmin: false,
@@ -34,6 +39,21 @@ function createInitialLog(): WorkshopLog {
     edgeLoadedUrls: [],
     executedCommands: [],
     errorsEncountered: [],
+  };
+}
+
+function createInitialTelemetry(steps: LabStep[]): SessionTelemetry {
+  return {
+    startTime: Date.now(),
+    endTime: null,
+    stepDurations: steps.map((s) => ({
+      stepId: s.id,
+      stepNumber: s.number,
+      title: s.title,
+      activeMs: 0,
+      failedChecks: 0,
+    })),
+    inactivityPauses: [],
   };
 }
 
@@ -54,7 +74,19 @@ export default function App() {
   const [t1Log, setT1Log] = useState<WorkshopLog>(() => createInitialLog());
   const [t2Log, setT2Log] = useState<WorkshopLog>(() => createInitialLog());
 
+  const [t1Telemetry, setT1Telemetry] = useState<SessionTelemetry>(() =>
+    createInitialTelemetry(TALLER1_STEPS)
+  );
+  const [t2Telemetry, setT2Telemetry] = useState<SessionTelemetry>(() =>
+    createInitialTelemetry(TALLER2_STEPS)
+  );
+
   const [reportOpen, setReportOpen] = useState(false);
+
+  const lastActivityRef = useRef<number>(Date.now());
+  const lastTickRef = useRef<number>(Date.now());
+  const activePauseStartRef = useRef<number | null>(null);
+  const graceAddedByStepRef = useRef<Record<string, number>>({});
 
   const currentVms = activeWorkshop === 'taller1' ? t1Vms : t2Vms;
   const setCurrentVms = activeWorkshop === 'taller1' ? setT1Vms : setT2Vms;
@@ -63,12 +95,126 @@ export default function App() {
   const setCurrentStepIdx = activeWorkshop === 'taller1' ? setT1StepIdx : setT2StepIdx;
   const currentLog = activeWorkshop === 'taller1' ? t1Log : t2Log;
   const setCurrentLog = activeWorkshop === 'taller1' ? setT1Log : setT2Log;
+  const currentTelemetry = activeWorkshop === 'taller1' ? t1Telemetry : t2Telemetry;
+  const setCurrentTelemetry = activeWorkshop === 'taller1' ? setT1Telemetry : setT2Telemetry;
 
   const activeVm = useMemo(() => {
     return currentVms[activeVmId] || Object.values(currentVms)[0];
   }, [currentVms, activeVmId]);
 
+  const allCurrentStepsPassed = useMemo(() => {
+    return currentSteps.every((s) => s.validate(currentVms, currentLog).passed);
+  }, [currentSteps, currentVms, currentLog]);
+
+  const resetTimerRefs = () => {
+    const now = Date.now();
+    lastActivityRef.current = now;
+    lastTickRef.current = now;
+    activePauseStartRef.current = null;
+    graceAddedByStepRef.current = {};
+  };
+
+  // Silent session timer + >3-minute inactivity pause tracker
+  useEffect(() => {
+    if (!mode || reportOpen) return;
+
+    const markActivity = () => {
+      const now = Date.now();
+      const idleGap = now - lastActivityRef.current;
+
+      if (activePauseStartRef.current !== null) {
+        const pauseStart = activePauseStartRef.current;
+        activePauseStartRef.current = null;
+        setCurrentTelemetry((prev) => ({
+          ...prev,
+          inactivityPauses: [
+            ...prev.inactivityPauses,
+            { startedAt: pauseStart, endedAt: now, durationMs: now - pauseStart },
+          ],
+        }));
+      } else if (idleGap > INACTIVITY_THRESHOLD_MS) {
+        const deducted = { ...graceAddedByStepRef.current };
+        const pauseStart = lastActivityRef.current;
+        setCurrentTelemetry((prev) => ({
+          ...prev,
+          stepDurations: prev.stepDurations.map((entry) => ({
+            ...entry,
+            activeMs: Math.max(0, entry.activeMs - (deducted[entry.stepId] || 0)),
+          })),
+          inactivityPauses: [
+            ...prev.inactivityPauses,
+            { startedAt: pauseStart, endedAt: now, durationMs: idleGap },
+          ],
+        }));
+      }
+
+      lastActivityRef.current = now;
+      lastTickRef.current = now;
+      graceAddedByStepRef.current = {};
+    };
+
+    const events: (keyof WindowEventMap)[] = ['pointerdown', 'keydown', 'input', 'click'];
+    events.forEach((ev) => window.addEventListener(ev, markActivity, { passive: true }));
+
+    lastTickRef.current = Date.now();
+
+    const interval = window.setInterval(() => {
+      const now = Date.now();
+      const dt = Math.max(0, now - lastTickRef.current);
+      lastTickRef.current = now;
+
+      const idleTime = now - lastActivityRef.current;
+      const activeStepId = currentSteps[currentStepIdx]?.id;
+      if (!activeStepId) return;
+
+      if (idleTime > INACTIVITY_THRESHOLD_MS) {
+        if (activePauseStartRef.current === null) {
+          activePauseStartRef.current = lastActivityRef.current;
+          const deducted = { ...graceAddedByStepRef.current };
+          graceAddedByStepRef.current = {};
+          setCurrentTelemetry((prev) => ({
+            ...prev,
+            stepDurations: prev.stepDurations.map((entry) => ({
+              ...entry,
+              activeMs: Math.max(0, entry.activeMs - (deducted[entry.stepId] || 0)),
+            })),
+          }));
+        }
+        return;
+      }
+
+      graceAddedByStepRef.current[activeStepId] =
+        (graceAddedByStepRef.current[activeStepId] || 0) + dt;
+
+      setCurrentTelemetry((prev) => {
+        if (prev.endTime !== null) return prev;
+        return {
+          ...prev,
+          stepDurations: prev.stepDurations.map((entry) =>
+            entry.stepId === activeStepId
+              ? { ...entry, activeMs: entry.activeMs + dt }
+              : entry
+          ),
+        };
+      });
+    }, 1000);
+
+    return () => {
+      window.clearInterval(interval);
+      events.forEach((ev) => window.removeEventListener(ev, markActivity));
+    };
+  }, [mode, reportOpen, activeWorkshop, currentStepIdx, currentSteps, setCurrentTelemetry]);
+
+  // Capture endTime silently when all steps are completed
+  useEffect(() => {
+    if (!mode || !allCurrentStepsPassed) return;
+    setCurrentTelemetry((prev) =>
+      prev.endTime === null ? { ...prev, endTime: Date.now() } : prev
+    );
+  }, [mode, allCurrentStepsPassed, setCurrentTelemetry]);
+
   const handleStartWorkshop = (selectedMode: WorkshopMode) => {
+    resetTimerRefs();
     setMode(selectedMode);
     if (selectedMode === 'taller2') {
       setActiveWorkshop('taller2');
@@ -76,39 +222,82 @@ export default function App() {
       setT2Vms(createTaller2Vms());
       setT2StepIdx(0);
       setT2Log(createInitialLog());
+      setT2Telemetry(createInitialTelemetry(TALLER2_STEPS));
     } else {
       setActiveWorkshop('taller1');
       setActiveVmId('SRV-PADRE');
       setT1Vms(createTaller1Vms());
       setT1StepIdx(0);
       setT1Log(createInitialLog());
+      setT1Telemetry(createInitialTelemetry(TALLER1_STEPS));
       if (selectedMode === 'completo') {
         setT2Vms(createTaller2Vms());
         setT2StepIdx(0);
         setT2Log(createInitialLog());
+        setT2Telemetry(createInitialTelemetry(TALLER2_STEPS));
       }
     }
     setWindows([]);
   };
 
   const handleResetActiveWorkshop = () => {
+    resetTimerRefs();
     if (activeWorkshop === 'taller1') {
       setT1Vms(createTaller1Vms());
       setT1StepIdx(0);
       setT1Log(createInitialLog());
+      setT1Telemetry(createInitialTelemetry(TALLER1_STEPS));
       setActiveVmId('SRV-PADRE');
     } else {
       setT2Vms(createTaller2Vms());
       setT2StepIdx(0);
       setT2Log(createInitialLog());
+      setT2Telemetry(createInitialTelemetry(TALLER2_STEPS));
       setActiveVmId('KICKS-SERVER01');
     }
     setWindows((prev) => prev.filter((w) => !currentVms[w.vmId]));
   };
 
   const switchWorkshopPhase = (target: ActiveWorkshop) => {
+    resetTimerRefs();
     setActiveWorkshop(target);
     setActiveVmId(target === 'taller1' ? 'SRV-PADRE' : 'KICKS-SERVER01');
+    if (
+      target === 'taller2' &&
+      t2Telemetry.stepDurations.every((s) => s.activeMs === 0 && s.failedChecks === 0) &&
+      t2Telemetry.inactivityPauses.length === 0
+    ) {
+      setT2Telemetry(createInitialTelemetry(TALLER2_STEPS));
+    }
+    if (
+      target === 'taller1' &&
+      t1Telemetry.stepDurations.every((s) => s.activeMs === 0 && s.failedChecks === 0) &&
+      t1Telemetry.inactivityPauses.length === 0
+    ) {
+      setT1Telemetry(createInitialTelemetry(TALLER1_STEPS));
+    }
+  };
+
+  const handleRecordStepCheck = (stepId: string, result: StepCheckResult) => {
+    if (result.passed) return;
+    const timestamp = new Date().toLocaleTimeString('es-ES');
+    setCurrentTelemetry((prev) => ({
+      ...prev,
+      stepDurations: prev.stepDurations.map((entry) =>
+        entry.stepId === stepId ? { ...entry, failedChecks: entry.failedChecks + 1 } : entry
+      ),
+    }));
+    setCurrentLog((prev) => ({
+      ...prev,
+      errorsEncountered: [
+        ...prev.errorsEncountered,
+        {
+          title: result.errorTitle || 'Comprobación fallida',
+          detail: result.errorDetail || result.message,
+          timestamp,
+        },
+      ],
+    }));
   };
 
   const appTitles: Record<AppId, string> = {
@@ -392,6 +581,7 @@ export default function App() {
             onSelectStep={setCurrentStepIdx}
             onSelectVm={setActiveVmId}
             onOpenTool={(appId, opts) => handleOpenApp(appId, opts)}
+            onRecordStepCheck={handleRecordStepCheck}
             onNextStep={() => {
               const res = currentSteps[currentStepIdx].validate(currentVms, currentLog);
               if (res.passed) {
@@ -465,6 +655,7 @@ export default function App() {
           steps={currentSteps}
           vms={currentVms}
           log={currentLog}
+          telemetry={currentTelemetry}
           onClose={() => setReportOpen(false)}
         />
       )}

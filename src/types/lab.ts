@@ -140,3 +140,24 @@ export interface WorkshopLog {
   executedCommands: { vmId: string; command: string; timestamp: string }[];
   errorsEncountered: { title: string; detail: string; timestamp: string }[];
 }
+
+export interface StepTimingEntry {
+  stepId: string;
+  stepNumber: number;
+  title: string;
+  activeMs: number;
+  failedChecks: number;
+}
+
+export interface InactivityPause {
+  startedAt: number;
+  endedAt: number;
+  durationMs: number;
+}
+
+export interface SessionTelemetry {
+  startTime: number;
+  endTime: number | null;
+  stepDurations: StepTimingEntry[];
+  inactivityPauses: InactivityPause[];
+}
