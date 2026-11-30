@@ -9,21 +9,28 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { WorkshopMode } from '../types/lab';
+import { VisualTheme, WorkshopMode } from '../types/lab';
 import { EVALUATION_QUIZ_HTML, downloadEvaluationQuizHtml } from '../data/evaluationQuizHtml';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 interface LandingScreenProps {
   onStartWorkshop: (mode: WorkshopMode) => void;
+  theme: VisualTheme;
+  onChangeTheme: (theme: VisualTheme) => void;
 }
 
-export const LandingScreen: React.FC<LandingScreenProps> = ({ onStartWorkshop }) => {
+export const LandingScreen: React.FC<LandingScreenProps> = ({
+  onStartWorkshop,
+  theme,
+  onChangeTheme,
+}) => {
   const [quizPreviewOpen, setQuizPreviewOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#F4F6F9] text-slate-900 flex flex-col">
       {/* Clean 3-Zone Top Navigation Bar */}
       <header className="bg-white border-b border-[#D8DEE6] px-6 py-4">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-8">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <span className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
             Laboratorio SERE · UT3
           </span>
@@ -40,13 +47,16 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({ onStartWorkshop })
             </a>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => onStartWorkshop('taller1')}
-            className="px-4 py-2 rounded bg-[#005A9E] hover:bg-[#004578] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
-          >
-            Iniciar Taller 1
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <ThemeSwitcher theme={theme} onChange={onChangeTheme} />
+            <button
+              type="button"
+              onClick={() => onStartWorkshop('taller1')}
+              className="px-4 py-2 rounded bg-[#005A9E] hover:bg-[#004578] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
+            >
+              Iniciar Taller 1
+            </button>
+          </div>
         </div>
       </header>
 

@@ -7,6 +7,7 @@ import {
   Circle,
   HelpCircle,
   Info,
+  List,
   Lock,
   Play,
   SkipForward,
@@ -42,6 +43,7 @@ export const GuideSidebar: React.FC<GuideSidebarProps> = ({
   onRecordStepCheck,
 }) => {
   const [showHint, setShowHint] = useState(false);
+  const [showStepList, setShowStepList] = useState(false);
   const [lastCheck, setLastCheck] = useState<StepCheckResult | null>(null);
   const [modalResult, setModalResult] = useState<StepCheckResult | null>(null);
 
@@ -211,84 +213,128 @@ export const GuideSidebar: React.FC<GuideSidebarProps> = ({
 
   return (
     <aside className="flex flex-col h-full bg-white border border-[#D8DEE6] rounded-lg overflow-hidden">
-      {/* Progress Header */}
-      <div className="p-4 border-b border-[#D8DEE6]">
-        <div className="flex items-center justify-between text-xs text-slate-600 mb-1.5">
+      {/* Compact Progress Header */}
+      <div className="px-3 py-2.5 border-b border-[#D8DEE6] bg-[#FAFBFD]">
+        <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1.5">
           <span className="font-semibold text-slate-900">Guía práctica del taller</span>
-          <span className="tabular-nums font-medium">
-            {completedCount} de {steps.length} pasos
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="tabular-nums font-medium text-slate-700">
+              {completedCount}/{steps.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowStepList((v) => !v)}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[10px] font-medium text-slate-700"
+              title={showStepList ? 'Ocultar lista de pasos' : 'Ver títulos de todos los pasos'}
+            >
+              <List className="w-3 h-3" />
+              <span>{showStepList ? 'Ocultar' : 'Índice'}</span>
+            </button>
+          </div>
         </div>
-        <div className="w-full h-2 bg-slate-100 rounded overflow-hidden">
+
+        <div className="w-full h-1.5 bg-slate-200/80 rounded overflow-hidden">
           <div
             className="h-full bg-[#005A9E] transition-all duration-300"
             style={{ width: `${Math.round((completedCount / steps.length) * 100)}%` }}
           />
         </div>
 
-        {/* Step Navigation Selector (locked beyond maxUnlockedIdx) */}
-        <div className="mt-3 space-y-1 max-h-44 overflow-y-auto pr-1">
+        {/* Single-line Horizontal Step Strip */}
+        <div className="mt-2 flex items-center gap-1">
           {steps.map((s, idx) => {
             const passed = stepStatuses[idx].passed;
             const skipped = !passed && log.skippedStepIds.includes(s.id);
             const isCurrent = idx === currentStepIdx;
             const isLocked = idx > maxUnlockedIdx;
+            const tooltip = isLocked
+              ? `${s.number}. ${s.title} (Completa o salta el paso anterior para desbloquear)`
+              : passed && s.completedNote
+              ? `${s.number}. ${s.title} — ${s.completedNote}`
+              : `${s.number}. ${s.title}`;
+
             return (
               <button
                 key={s.id}
                 type="button"
                 disabled={isLocked}
-                title={
-                  isLocked
-                    ? 'Completa o salta por bloqueo el paso anterior para desbloquear este paso'
-                    : s.completedNote
-                }
+                title={tooltip}
                 onClick={() => {
                   if (isLocked) return;
                   onSelectStep(idx);
                   setLastCheck(null);
                   setShowHint(false);
                 }}
-                className={`w-full px-2.5 py-1.5 rounded text-left text-xs transition-colors ${
+                className={`flex-1 h-7 rounded border text-[11px] font-semibold tabular-nums flex items-center justify-center gap-0.5 transition-colors ${
                   isCurrent
-                    ? 'bg-[#F0F7FF] text-[#005A9E] font-semibold border border-[#CCE8FF]'
+                    ? 'bg-[#005A9E] text-white border-[#005A9E] shadow-xs'
+                    : passed
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                    : skipped
+                    ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
                     : isLocked
-                    ? 'text-slate-400 bg-slate-50/50 border border-transparent cursor-not-allowed'
-                    : 'text-slate-700 hover:bg-slate-50 border border-transparent'
+                    ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  {passed ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                  ) : skipped ? (
-                    <SkipForward className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  ) : isLocked ? (
-                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  ) : (
-                    <Circle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  )}
-                  <span className="truncate flex-1">
-                    {s.number}. {s.title}
-                  </span>
-                  {skipped && (
-                    <span className="text-[10px] font-semibold text-amber-700 shrink-0">
-                      Saltado
-                    </span>
-                  )}
-                </div>
-                {passed && s.completedNote && (
-                  <div className="pl-5.5 mt-0.5 text-[10px] font-normal text-emerald-800/90 leading-snug line-clamp-2">
-                    {s.completedNote}
-                  </div>
-                )}
+                {passed && !isCurrent && <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />}
+                {skipped && !isCurrent && <SkipForward className="w-3 h-3 text-amber-700 shrink-0" />}
+                {isLocked && <Lock className="w-2.5 h-2.5 text-slate-400 shrink-0" />}
+                <span>{s.number}</span>
               </button>
             );
           })}
         </div>
+
+        {/* Optional Expandable Step Index */}
+        {showStepList && (
+          <div className="mt-2 pt-2 border-t border-slate-200 space-y-1 max-h-40 overflow-y-auto pr-1">
+            {steps.map((s, idx) => {
+              const passed = stepStatuses[idx].passed;
+              const skipped = !passed && log.skippedStepIds.includes(s.id);
+              const isCurrent = idx === currentStepIdx;
+              const isLocked = idx > maxUnlockedIdx;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={isLocked}
+                  onClick={() => {
+                    if (isLocked) return;
+                    onSelectStep(idx);
+                    setShowStepList(false);
+                    setLastCheck(null);
+                    setShowHint(false);
+                  }}
+                  className={`w-full px-2 py-1 rounded text-left text-[11px] flex items-center gap-1.5 transition-colors ${
+                    isCurrent
+                      ? 'bg-[#F0F7FF] text-[#005A9E] font-semibold border border-[#CCE8FF]'
+                      : isLocked
+                      ? 'text-slate-400 cursor-not-allowed'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  {passed ? (
+                    <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />
+                  ) : skipped ? (
+                    <SkipForward className="w-3 h-3 text-amber-600 shrink-0" />
+                  ) : isLocked ? (
+                    <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                  ) : (
+                    <Circle className="w-3 h-3 text-slate-400 shrink-0" />
+                  )}
+                  <span className="truncate flex-1">
+                    {s.number}. {s.title}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Current Step Details */}
-      <div className="flex-1 p-4 overflow-y-auto space-y-4 text-xs">
+      <div className="flex-1 p-3.5 overflow-y-auto space-y-3.5 text-xs">
         <div>
           <div className="text-[11px] text-slate-500 mb-1">
             Paso {step.number} de {steps.length} · Equipos: {step.targetVms.join(', ')}
@@ -296,7 +342,14 @@ export const GuideSidebar: React.FC<GuideSidebarProps> = ({
           <h2 className="text-base font-semibold text-slate-900 leading-snug">
             {step.title}
           </h2>
-          <p className="text-slate-600 mt-1 leading-relaxed">{step.summary}</p>
+          <div className="mt-2.5 rounded border border-[#CCE8FF] bg-[#F5FAFF] p-2.5 space-y-1.5 text-[11px] leading-relaxed">
+            <p className="text-slate-800">
+              <strong className="text-[#004578]">Qué vas a realizar:</strong> {step.summary}
+            </p>
+            <p className="text-slate-700 pt-1 border-t border-[#DCEBFF]">
+              <strong className="text-[#004578]">Repercusión práctica:</strong> {step.impact}
+            </p>
+          </div>
         </div>
 
         {/* Switch to Target VM quick buttons if active VM isn't target */}

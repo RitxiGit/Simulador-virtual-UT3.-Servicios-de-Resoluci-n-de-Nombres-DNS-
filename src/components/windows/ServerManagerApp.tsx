@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Globe, Server, ShieldCheck, X } from 'lucide-react';
-import { VirtualMachine } from '../../types/lab';
+import { CheckCircle2, Globe, Network, Server, Settings, ShieldCheck, X } from 'lucide-react';
+import { AppId, VirtualMachine } from '../../types/lab';
 
 interface ServerManagerAppProps {
   vm: VirtualMachine;
   onInstallRoles: (roles: { dns: boolean; iis: boolean }) => void;
+  onOpenApp?: (appId: AppId) => void;
 }
 
-export const ServerManagerApp: React.FC<ServerManagerAppProps> = ({ vm, onInstallRoles }) => {
+export const ServerManagerApp: React.FC<ServerManagerAppProps> = ({
+  vm,
+  onInstallRoles,
+  onOpenApp,
+}) => {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [selectDns, setSelectDns] = useState<boolean>(vm.rolesInstalled.dns);
@@ -126,6 +131,46 @@ export const ServerManagerApp: React.FC<ServerManagerAppProps> = ({ vm, onInstal
             </div>
           </div>
         </div>
+
+        {onOpenApp && (
+          <div className="bg-white border border-slate-200 rounded p-4">
+            <h3 className="font-semibold text-slate-800 mb-2">Herramientas y consolas de administración</h3>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenApp('dns-manager')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 bg-[#F9FAFB] hover:bg-[#F0F7FF] hover:border-[#005A9E] text-slate-800 font-medium"
+              >
+                <Globe className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Administrador de DNS (dnsmgmt.msc)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenApp('iis-manager')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 bg-[#F9FAFB] hover:bg-[#F0F7FF] hover:border-[#005A9E] text-slate-800 font-medium"
+              >
+                <Globe className="w-3.5 h-3.5 text-sky-600" />
+                <span>Administrador de IIS (inetmgr.exe)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenApp('services')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 bg-[#F9FAFB] hover:bg-[#F0F7FF] hover:border-[#005A9E] text-slate-800 font-medium"
+              >
+                <Settings className="w-3.5 h-3.5 text-slate-600" />
+                <span>Servicios (services.msc)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenApp('network-settings')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 bg-[#F9FAFB] hover:bg-[#F0F7FF] hover:border-[#005A9E] text-slate-800 font-medium"
+              >
+                <Network className="w-3.5 h-3.5 text-[#005A9E]" />
+                <span>Conexiones de red (ncpa.cpl)</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Add Roles and Features Wizard Modal */}
@@ -287,7 +332,7 @@ export const ServerManagerApp: React.FC<ServerManagerAppProps> = ({ vm, onInstal
                         <div>
                           <div className="font-semibold">Instalación correcta en {vm.hostname}</div>
                           <div className="text-[11px] mt-1">
-                            Ya puedes abrir el Administrador de DNS desde <strong>Servicios (services.msc)</strong> y el Administrador de IIS desde el menú Inicio o el escritorio.
+                            Ya puedes abrir el Administrador de DNS o el Administrador de IIS desde la sección <strong>Herramientas</strong> inferior o desde <strong>Servicios (services.msc)</strong>.
                           </div>
                         </div>
                       </div>

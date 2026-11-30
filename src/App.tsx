@@ -11,6 +11,7 @@ import {
   SessionTelemetry,
   StepCheckResult,
   VirtualMachine,
+  VisualTheme,
   WindowInstance,
   WorkshopLog,
   WorkshopMode,
@@ -26,6 +27,7 @@ import { GuideSidebar } from './components/GuideSidebar';
 import { TopologyDiagram } from './components/TopologyDiagram';
 import { VirtualDesktop } from './components/VirtualDesktop';
 import { CompletionReportModal } from './components/CompletionReportModal';
+import { ThemeSwitcher } from './components/ThemeSwitcher';
 
 const INACTIVITY_THRESHOLD_MS = 3 * 60 * 1000;
 
@@ -83,6 +85,26 @@ export default function App() {
   );
 
   const [reportOpen, setReportOpen] = useState(false);
+  const [theme, setTheme] = useState<VisualTheme>(() => {
+    try {
+      const saved = window.localStorage.getItem('sere_ut3_theme');
+      if (saved === 'crt-green' || saved === 'cyber-neon' || saved === 'windows') {
+        return saved;
+      }
+    } catch {
+      // ignore storage access issues
+    }
+    return 'windows';
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem('sere_ut3_theme', theme);
+    } catch {
+      // ignore storage access issues
+    }
+  }, [theme]);
 
   const lastActivityRef = useRef<number>(Date.now());
   const lastTickRef = useRef<number>(Date.now());
@@ -397,23 +419,39 @@ export default function App() {
     setCurrentVms((prev) => {
       const target = prev[vmId];
       let nextServices = [...target.services];
-      if (roles.dns && !nextServices.some((s) => s.name === 'DNS')) {
-        nextServices.unshift({
-          name: 'DNS',
-          displayName: 'Servidor DNS',
-          description: 'Responde a solicitudes de consulta y actualización de nombres DNS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        });
+      if (roles.dns) {
+        if (nextServices.some((s) => s.name === 'DNS')) {
+          nextServices = nextServices.map((s) =>
+            s.name === 'DNS'
+              ? { ...s, status: 'En ejecución', startupType: 'Automático' }
+              : s
+          );
+        } else {
+          nextServices.unshift({
+            name: 'DNS',
+            displayName: 'Servidor DNS',
+            description: 'Responde a solicitudes de consulta y actualización de nombres DNS.',
+            status: 'En ejecución',
+            startupType: 'Automático',
+          });
+        }
       }
-      if (roles.iis && !nextServices.some((s) => s.name === 'W3SVC')) {
-        nextServices.push({
-          name: 'W3SVC',
-          displayName: 'Servicio de publicación World Wide Web',
-          description: 'Proporciona conectividad web y administración a través de IIS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        });
+      if (roles.iis) {
+        if (nextServices.some((s) => s.name === 'W3SVC')) {
+          nextServices = nextServices.map((s) =>
+            s.name === 'W3SVC'
+              ? { ...s, status: 'En ejecución', startupType: 'Automático' }
+              : s
+          );
+        } else {
+          nextServices.push({
+            name: 'W3SVC',
+            displayName: 'Servicio de publicación World Wide Web (IIS)',
+            description: 'Proporciona conectividad web HTTP/HTTPS y administración a través de IIS.',
+            status: 'En ejecución',
+            startupType: 'Automático',
+          });
+        }
       }
       return {
         ...prev,
@@ -516,7 +554,13 @@ export default function App() {
   };
 
   if (!mode) {
-    return <LandingScreen onStartWorkshop={handleStartWorkshop} />;
+    return (
+      <LandingScreen
+        onStartWorkshop={handleStartWorkshop}
+        theme={theme}
+        onChangeTheme={setTheme}
+      />
+    );
   }
 
   const workshopTitle =
@@ -572,13 +616,16 @@ export default function App() {
             </button>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => setReportOpen(true)}
-            className="px-3.5 py-1.5 rounded bg-[#005A9E] hover:bg-[#004578] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
-          >
-            Informe de evidencias
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <ThemeSwitcher theme={theme} onChange={setTheme} />
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="px-3.5 py-1.5 rounded bg-[#005A9E] hover:bg-[#004578] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            >
+              Informe de evidencias
+            </button>
+          </div>
         </div>
       </header>
 

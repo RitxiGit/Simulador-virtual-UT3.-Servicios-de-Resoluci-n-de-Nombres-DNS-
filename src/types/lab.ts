@@ -1,5 +1,6 @@
 export type WorkshopMode = 'taller1' | 'taller2' | 'completo';
 export type ActiveWorkshop = 'taller1' | 'taller2';
+export type VisualTheme = 'windows' | 'crt-green' | 'cyber-neon';
 
 export type OsType = 'Windows Server 2022' | 'Windows 11 Pro';
 
@@ -124,6 +125,7 @@ export interface LabStep {
   title: string;
   targetVms: string[];
   summary: string;
+  impact: string;
   instructions: string[];
   commonPitfall: string;
   recommendedTool: AppId;

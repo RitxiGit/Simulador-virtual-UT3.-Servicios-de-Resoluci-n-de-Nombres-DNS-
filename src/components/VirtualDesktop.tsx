@@ -122,22 +122,30 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
   };
 
   const desktopItems: DesktopItem[] = [
-    { appId: 'explorer', label: 'Explorador', icon: <Folder className="w-7 h-7 text-amber-300" /> },
-    { appId: 'notepad', label: 'Bloc de notas', icon: <FileText className="w-7 h-7 text-sky-200" /> },
+    { appId: 'explorer', label: 'Explorador', icon: <Folder className="w-5 h-5 text-amber-300" /> },
+    { appId: 'notepad', label: 'Bloc de notas', icon: <FileText className="w-5 h-5 text-sky-200" /> },
+    { appId: 'services', label: 'Servicios', icon: <Settings className="w-5 h-5 text-slate-200" /> },
+    { appId: 'cmd', label: 'Símbolo sistema', icon: <Terminal className="w-5 h-5 text-zinc-200" /> },
+    { appId: 'edge', label: 'Microsoft Edge', icon: <Globe className="w-5 h-5 text-sky-300" /> },
+  ];
+
+  const startMenuItems: DesktopItem[] = [
     ...(vm.os === 'Windows Server 2022'
       ? [
           {
-            appId: 'iis-manager' as AppId,
-            label: 'Admin. de IIS',
+            appId: 'server-manager' as AppId,
+            label: 'Administrador del servidor',
             serverOnly: true,
-            icon: <Globe className="w-7 h-7 text-cyan-200" />,
+            icon: <Server className="w-5 h-5 text-blue-200" />,
           },
         ]
       : []),
-    { appId: 'network-settings', label: 'Red (ncpa.cpl)', icon: <Network className="w-7 h-7 text-indigo-200" /> },
-    { appId: 'services', label: 'Servicios', icon: <Settings className="w-7 h-7 text-slate-200" /> },
-    { appId: 'cmd', label: 'Símbolo sistema', icon: <Terminal className="w-7 h-7 text-zinc-200" /> },
-    { appId: 'edge', label: 'Microsoft Edge', icon: <Globe className="w-7 h-7 text-sky-300" /> },
+    {
+      appId: 'network-settings',
+      label: 'Conexiones de red (ncpa.cpl)',
+      icon: <Network className="w-5 h-5 text-indigo-200" />,
+    },
+    ...desktopItems,
   ];
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -184,6 +192,7 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
           <ServerManagerApp
             vm={vm}
             onInstallRoles={(roles) => onInstallRoles(vm.id, roles)}
+            onOpenApp={(appId) => onOpenApp(appId)}
           />
         );
       case 'dns-manager':
@@ -261,7 +270,7 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
           const y = Math.max(4, Math.min(rawY, (rect?.height || 400) - 180));
           setContextMenu({ kind: 'desktop', x, y });
         }}
-        className="relative flex-1 bg-[#1E3A5F] overflow-hidden isolate"
+        className="virtual-desktop-canvas relative flex-1 bg-[#1E3A5F] overflow-hidden isolate"
         style={{
           backgroundImage:
             'radial-gradient(circle at 80% 20%, rgba(0, 90, 158, 0.45), transparent 55%)',
@@ -274,8 +283,8 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
           <div>{vm.os}</div>
         </div>
 
-        {/* Desktop Icons Grid */}
-        <div className="p-3 grid grid-flow-col grid-rows-5 gap-2 w-fit">
+        {/* Desktop Icons Grid (auto-wraps column before touching taskbar) */}
+        <div className="absolute inset-0 p-2.5 flex flex-col flex-wrap content-start items-start gap-1.5 pointer-events-none">
           {desktopItems.map((item) => (
             <button
               key={item.appId}
@@ -303,10 +312,10 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
                   label: item.label,
                 });
               }}
-              className="w-22 p-2 rounded hover:bg-white/15 focus-visible:bg-white/20 focus-visible:outline-none flex flex-col items-center gap-1 text-center transition-colors"
+              className="pointer-events-auto w-[74px] p-1.5 rounded hover:bg-white/15 focus-visible:bg-white/20 focus-visible:outline-none flex flex-col items-center gap-1 text-center transition-colors"
             >
               <div className="p-1.5 rounded bg-white/10 border border-white/15">{item.icon}</div>
-              <span className="text-[11px] text-white font-medium leading-tight drop-shadow">
+              <span className="text-[10px] text-white font-medium leading-tight drop-shadow">
                 {item.label}
               </span>
             </button>
@@ -513,7 +522,7 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
               </div>
             </div>
             <div className="p-2 space-y-0.5 max-h-80 overflow-y-auto">
-              {desktopItems.map((item) => (
+              {startMenuItems.map((item) => (
                 <div key={item.appId} className="flex items-center gap-1">
                   <button
                     type="button"
@@ -523,7 +532,7 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
                     }}
                     className="flex-1 flex items-center gap-2.5 px-3 py-2 rounded hover:bg-white/10 text-left text-xs"
                   >
-                    <span className="scale-75 origin-left">{item.icon}</span>
+                    <span className="shrink-0">{item.icon}</span>
                     <span>{item.label}</span>
                   </button>
                   {item.appId === 'notepad' && (
@@ -588,14 +597,15 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
         </div>
 
         {/* System Tray */}
-        <div className="flex items-center gap-3 text-[11px] text-slate-300 shrink-0 pl-2">
+        <div className="flex items-center gap-2.5 text-[11px] text-slate-200 shrink-0 pl-2">
           <button
             type="button"
             onClick={() => onOpenApp('network-settings')}
-            className="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-white/10 font-mono tabular-nums"
-            title="Abrir Conexiones de red (ncpa.cpl)"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 border border-white/15 font-mono tabular-nums transition-colors"
+            title="Abrir Configuración y Conexiones de red (ncpa.cpl)"
           >
             <Network className="w-3.5 h-3.5 text-sky-300" />
+            <span className="font-sans font-medium text-sky-200">Red:</span>
             <span>{vm.network.ipAddress}</span>
           </button>
           <span className="hidden sm:inline text-slate-400">ESP</span>

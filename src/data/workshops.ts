@@ -55,6 +55,167 @@ function createBaseFiles(isServer: boolean): VirtualMachine['files'] {
   return base;
 }
 
+function createServerServices(roles: { dns: boolean; iis: boolean }): VirtualMachine['services'] {
+  const list: VirtualMachine['services'] = [];
+  if (roles.dns) {
+    list.push({
+      name: 'DNS',
+      displayName: 'Servidor DNS',
+      description: 'Responde a solicitudes de consulta y actualización de nombres DNS.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    });
+  }
+  list.push(
+    {
+      name: 'W3SVC',
+      displayName: 'Servicio de publicación World Wide Web (IIS)',
+      description: 'Proporciona conectividad web HTTP/HTTPS y administración a través de IIS.',
+      status: roles.iis ? 'En ejecución' : 'Detenido',
+      startupType: roles.iis ? 'Automático' : 'Manual',
+    },
+    {
+      name: 'DHCPServer',
+      displayName: 'Servidor DHCP',
+      description: 'Asigna direcciones IP dinámicas y parámetros TCP/IP a los clientes de la red.',
+      status: 'Detenido',
+      startupType: 'Manual',
+    },
+    {
+      name: 'NTDS',
+      displayName: 'Servicios de dominio de Active Directory (AD DS)',
+      description: 'Proporciona autenticación de dominio, directorio LDAP y directivas de grupo.',
+      status: 'Detenido',
+      startupType: 'Manual',
+    },
+    {
+      name: 'FTPSVC',
+      displayName: 'Servidor FTP de Microsoft',
+      description: 'Proporciona conectividad de transferencia de archivos mediante FTP en IIS.',
+      status: 'Detenido',
+      startupType: 'Manual',
+    },
+    {
+      name: 'RemoteAccess',
+      displayName: 'Enrutamiento y acceso remoto (RRAS / VPN)',
+      description: 'Ofrece servicios de enrutamiento de red, NAT y acceso remoto VPN.',
+      status: 'Detenido',
+      startupType: 'Deshabilitado',
+    },
+    {
+      name: 'LanmanServer',
+      displayName: 'Servidor (Carpetas compartidas SMB)',
+      description: 'Admite el uso compartido de archivos, impresoras y recursos en red.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'TermService',
+      displayName: 'Servicios de Escritorio remoto (RDP)',
+      description: 'Permite la conexión remota interactiva para administración del servidor.',
+      status: 'Detenido',
+      startupType: 'Manual',
+    },
+    {
+      name: 'mpssvc',
+      displayName: 'Firewall de Windows Defender',
+      description: 'Protege el equipo frente a tráfico de red entrante y saliente no autorizado.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'W32Time',
+      displayName: 'Hora de Windows (NTP)',
+      description: 'Mantiene la sincronización de fecha y hora en los equipos de la red.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'Spooler',
+      displayName: 'Cola de impresión',
+      description: 'Administra trabajos de impresión locales y en red.',
+      status: 'Detenido',
+      startupType: 'Manual',
+    },
+    {
+      name: 'RemoteRegistry',
+      displayName: 'Registro remoto',
+      description: 'Permite a usuarios remotos modificar la configuración del Registro.',
+      status: 'Detenido',
+      startupType: 'Deshabilitado',
+    },
+    {
+      name: 'Dhcp',
+      displayName: 'Cliente DHCP',
+      description: 'Registra y actualiza direcciones IP y registros DNS en el adaptador.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'Dnscache',
+      displayName: 'Cliente DNS',
+      description: 'Resuelve y almacena en caché nombres del Sistema de nombres de dominio (DNS).',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    }
+  );
+  return list;
+}
+
+function createClientServices(): VirtualMachine['services'] {
+  return [
+    {
+      name: 'Dnscache',
+      displayName: 'Cliente DNS',
+      description: 'Resuelve y almacena en caché nombres del Sistema de nombres de dominio (DNS).',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'Dhcp',
+      displayName: 'Cliente DHCP',
+      description: 'Administra la configuración de red recibida o asignada al equipo.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'mpssvc',
+      displayName: 'Firewall de Windows Defender',
+      description: 'Protege el equipo bloqueando conexiones no autorizadas.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'LanmanWorkstation',
+      displayName: 'Estación de trabajo (Cliente SMB)',
+      description: 'Crea y mantiene conexiones de red cliente hacia servidores remotos.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'W32Time',
+      displayName: 'Hora de Windows',
+      description: 'Mantiene la sincronización horaria del equipo cliente.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'Spooler',
+      displayName: 'Cola de impresión',
+      description: 'Gestiona los documentos enviados a las impresoras instaladas.',
+      status: 'En ejecución',
+      startupType: 'Automático',
+    },
+    {
+      name: 'wuauserv',
+      displayName: 'Windows Update',
+      description: 'Habilita la detección y descarga de actualizaciones de Windows.',
+      status: 'Detenido',
+      startupType: 'Manual',
+    },
+  ];
+}
+
 export function createTaller1Vms(): Record<string, VirtualMachine> {
   return {
     'SRV-PADRE': {
@@ -80,29 +241,7 @@ export function createTaller1Vms(): Record<string, VirtualMachine> {
         port: 80,
         status: 'Iniciado',
       },
-      services: [
-        {
-          name: 'W3SVC',
-          displayName: 'Servicio de publicación World Wide Web',
-          description: 'Proporciona conectividad web y administración a través de IIS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-        {
-          name: 'Dhcp',
-          displayName: 'Cliente DHCP',
-          description: 'Registra y actualiza direcciones IP y registros DNS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-        {
-          name: 'Dnscache',
-          displayName: 'Cliente DNS',
-          description: 'Resuelve y almacena en caché nombres del Sistema de nombres de dominio (DNS).',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-      ],
+      services: createServerServices({ dns: false, iis: false }),
       dnsCache: {},
       commandHistory: [],
       browserVisitedUrls: [],
@@ -130,15 +269,7 @@ export function createTaller1Vms(): Record<string, VirtualMachine> {
         port: 80,
         status: 'Detenido',
       },
-      services: [
-        {
-          name: 'Dnscache',
-          displayName: 'Cliente DNS',
-          description: 'Resuelve y almacena en caché nombres DNS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-      ],
+      services: createServerServices({ dns: false, iis: false }),
       dnsCache: {},
       commandHistory: [],
       browserVisitedUrls: [],
@@ -166,15 +297,7 @@ export function createTaller1Vms(): Record<string, VirtualMachine> {
         port: 80,
         status: 'Detenido',
       },
-      services: [
-        {
-          name: 'Dnscache',
-          displayName: 'Cliente DNS',
-          description: 'Resuelve y almacena en caché nombres DNS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-      ],
+      services: createClientServices(),
       dnsCache: {},
       commandHistory: [],
       browserVisitedUrls: [],
@@ -226,29 +349,7 @@ export function createTaller2Vms(): Record<string, VirtualMachine> {
         port: 80,
         status: 'Iniciado',
       },
-      services: [
-        {
-          name: 'DNS',
-          displayName: 'Servidor DNS',
-          description: 'Responde a solicitudes de consulta y actualización de nombres DNS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-        {
-          name: 'W3SVC',
-          displayName: 'Servicio de publicación World Wide Web',
-          description: 'Proporciona conectividad web y administración a través de IIS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-        {
-          name: 'Dnscache',
-          displayName: 'Cliente DNS',
-          description: 'Resuelve y almacena en caché nombres DNS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-      ],
+      services: createServerServices({ dns: true, iis: false }),
       dnsCache: {},
       commandHistory: [],
       browserVisitedUrls: [],
@@ -276,15 +377,7 @@ export function createTaller2Vms(): Record<string, VirtualMachine> {
         port: 80,
         status: 'Detenido',
       },
-      services: [
-        {
-          name: 'Dnscache',
-          displayName: 'Cliente DNS',
-          description: 'Resuelve y almacena en caché nombres DNS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-      ],
+      services: createServerServices({ dns: false, iis: false }),
       dnsCache: {},
       commandHistory: [],
       browserVisitedUrls: [],
@@ -312,15 +405,7 @@ export function createTaller2Vms(): Record<string, VirtualMachine> {
         port: 80,
         status: 'Detenido',
       },
-      services: [
-        {
-          name: 'Dnscache',
-          displayName: 'Cliente DNS',
-          description: 'Resuelve y almacena en caché nombres DNS.',
-          status: 'En ejecución',
-          startupType: 'Automático',
-        },
-      ],
+      services: createClientServices(),
       dnsCache: {},
       commandHistory: [],
       browserVisitedUrls: [],
@@ -335,7 +420,8 @@ export const TALLER1_STEPS: LabStep[] = [
     number: 1,
     title: 'Estructura de directorios en los tres equipos',
     targetVms: ['SRV-PADRE', 'SRV-DELEGADO', 'CLI-WIN11'],
-    summary: 'Prepara las carpetas de trabajo del proyecto en los servidores y el cliente.',
+    summary: 'Prepara las carpetas de trabajo del proyecto en los servidores y el cliente antes de desplegar servicios.',
+    impact: 'Organiza las rutas donde IIS alojará la web (C:\\Proyecto_Red\\Web) y donde se guardan configuraciones y evidencias; sin ellas, la publicación posterior quedaría dispersa o fallaría.',
     instructions: [
       'En SRV-PADRE, abre el Explorador de archivos y crea C:\\Proyecto_Red\\Web, C:\\Proyecto_Red\\Config y C:\\Proyecto_Red\\Evidencias.',
       'Cambia a SRV-DELEGADO y crea la carpeta C:\\Proyecto_Red\\Evidencias.',
@@ -374,7 +460,8 @@ export const TALLER1_STEPS: LabStep[] = [
     number: 2,
     title: 'Archivo HOSTS en CLI-WIN11 como Administrador',
     targetVms: ['CLI-WIN11'],
-    summary: 'Añade una entrada estática de prueba en el archivo hosts local con privilegios elevados.',
+    summary: 'Añade una entrada estática de prueba en el archivo hosts local ejecutando el Bloc de notas con privilegios elevados.',
+    impact: 'El archivo hosts tiene prioridad sobre el DNS y permite resoluciones locales sin servidor, pero no escala en redes grandes y exige permisos de Administrador para proteger el sistema.',
     instructions: [
       'En CLI-WIN11, abre el menú Inicio, haz clic derecho sobre Bloc de notas y selecciona "Ejecutar como administrador".',
       'En Archivo → Abrir, navega a C:\\Windows\\System32\\drivers\\etc, cambia el filtro a "Todos los archivos (*.*)" y abre hosts.',
@@ -412,9 +499,10 @@ export const TALLER1_STEPS: LabStep[] = [
     number: 3,
     title: 'Instalación de roles DNS e IIS en SRV-PADRE',
     targetVms: ['SRV-PADRE'],
-    summary: 'Instala los roles Servidor DNS y Servidor web (IIS) mediante el Administrador del Servidor.',
+    summary: 'Instala los roles Servidor DNS y Servidor web (IIS) en SRV-PADRE mediante el Administrador del Servidor.',
+    impact: 'Activa los servicios reales de resolución de nombres (puerto 53) y servidor web HTTP (puerto 80); sin estos roles instalados, ningún equipo podrá resolver dominios ni abrir la web.',
     instructions: [
-      'En SRV-PADRE, abre Servicios (services.msc) y pulsa "Administrador del Servidor" en la barra de herramientas (o usa el botón inferior de la guía).',
+      'En SRV-PADRE, abre el Administrador del servidor (desde Inicio → Administrador del servidor o desde Servicios).',
       'Inicia "Agregar roles y características" y avanza hasta Selección de roles de servidor.',
       'Marca "Servidor DNS" y "Servidor web (IIS)" aceptando las características administrativas requeridas y completa la instalación.',
     ],
@@ -446,11 +534,12 @@ export const TALLER1_STEPS: LabStep[] = [
     number: 4,
     title: 'Portal HTML y Ruta Física en IIS (inetmgr.exe)',
     targetVms: ['SRV-PADRE'],
-    summary: 'Crea el portal web corporativo de Empresa Pixel y apunta IIS hacia C:\\Proyecto_Red\\Web.',
+    summary: 'Crea el portal web corporativo de Empresa Pixel y apunta Default Web Site en IIS hacia C:\\Proyecto_Red\\Web.',
+    impact: 'Define el contenido que servirá IIS ante peticiones HTTP. Si el archivo conserva extensión oculta (.txt) o la ruta física sigue en inetpub\\wwwroot, el cliente verá error 403.14 o la página por defecto.',
     instructions: [
       'En SRV-PADRE, abre Bloc de notas y escribe un documento HTML5 válido para Empresa Pixel (por ejemplo, con <h1>Empresa Pixel - Portal Corporativo</h1>).',
       'Guárdalo en C:\\Proyecto_Red\\Web\\index.html cambiando "Tipo" a "Todos los archivos (*.*)" para evitar que se guarde como index.html.txt.',
-      'Abre el Administrador de IIS (inetmgr.exe), selecciona Sitios → Default Web Site → Configuración avanzada y cambia la Ruta física a C:\\Proyecto_Red\\Web.',
+      'Abre Servicios o Administrador del servidor → Administrador de IIS (inetmgr.exe), selecciona Sitios → Default Web Site → Configuración avanzada y cambia la Ruta física a C:\\Proyecto_Red\\Web.',
     ],
     commonPitfall: 'Si guardas como index.html.txt o dejas C:\\inetpub\\wwwroot en IIS, el cliente verá error HTTP 403.14 o la página azul por defecto de IIS.',
     recommendedTool: 'iis-manager',
@@ -496,7 +585,8 @@ export const TALLER1_STEPS: LabStep[] = [
     number: 5,
     title: 'Zonas Directa e Inversa en Administrador de DNS',
     targetVms: ['SRV-PADRE'],
-    summary: 'Crea la zona primaria directa pixel.local y la zona primaria inversa 192.168.10.',
+    summary: 'Crea la zona primaria directa pixel.local y la zona primaria inversa 192.168.10 en el Administrador de DNS.',
+    impact: 'La zona directa traduce nombres a IP y la inversa traduce IP a nombres (clave en diagnósticos y correo). Desactivar actualizaciones dinámicas evita cambios no autorizados en redes sin Active Directory.',
     instructions: [
       'En SRV-PADRE, abre Servicios (services.msc) → "Administrador de DNS (dnsmgmt.msc)".',
       'En "Zonas de búsqueda directa", crea una Zona principal llamada pixel.local con "No permitir actualizaciones dinámicas".',
@@ -550,7 +640,8 @@ export const TALLER1_STEPS: LabStep[] = [
     number: 6,
     title: 'Registros A (+PTR), CNAME y MX en pixel.local',
     targetVms: ['SRV-PADRE'],
-    summary: 'Añade los registros de recurso necesarios para el servidor web y correo corporativo.',
+    summary: 'Publica en pixel.local los registros Host A (+PTR), alias CNAME (www) y correo MX del servidor.',
+    impact: 'Sin el registro A y el alias www no funcionará el acceso web por nombre; sin el PTR fallará la resolución inversa por IP y sin el MX el dominio no sabría qué servidor recibe su correo.',
     instructions: [
       'En la zona pixel.local, crea un Host nuevo (A) con nombre srv-web, IP 192.168.10.10 y marca la casilla "Crear registro de puntero (PTR) asociado".',
       'Crea un Alias nuevo (CNAME) llamado www que apunte al FQDN srv-web.pixel.local.',
@@ -628,7 +719,8 @@ export const TALLER1_STEPS: LabStep[] = [
     number: 7,
     title: 'Configuración TCP/IPv4 en CLI-WIN11 y SRV-DELEGADO',
     targetVms: ['CLI-WIN11', 'SRV-DELEGADO'],
-    summary: 'Asigna direccionamiento IPv4 estático y apunta el DNS Preferido a SRV-PADRE (192.168.10.10).',
+    summary: 'Asigna direccionamiento IPv4 estático en la subred local y apunta el DNS Preferido a SRV-PADRE (192.168.10.10).',
+    impact: 'Sitúa a todos los nodos en la misma red IP y les indica a qué servidor DNS consultar. Mantener APIPA (169.254.x.x) o un DNS externo impediría resolver nombres internos de pixel.local.',
     instructions: [
       'En CLI-WIN11, abre Conexiones de red (ncpa.cpl) → Ethernet0 → Propiedades → IPv4. Configura IP 192.168.10.30, Máscara 255.255.255.0, Puerta de enlace 192.168.10.1 y DNS Preferido 192.168.10.10.',
       'Cambia a SRV-DELEGADO y configura en ncpa.cpl la IP 192.168.10.20, Máscara 255.255.255.0, Puerta de enlace 192.168.10.1 y DNS Preferido 192.168.10.10.',
@@ -665,7 +757,8 @@ export const TALLER1_STEPS: LabStep[] = [
     number: 8,
     title: 'Verificación en consola CMD y navegador web',
     targetVms: ['CLI-WIN11', 'SRV-PADRE'],
-    summary: 'Comprueba la resolución directa e inversa, los puertos en escucha y el acceso al portal.',
+    summary: 'Comprueba la resolución directa e inversa, los puertos en escucha en el servidor y el acceso al portal en el navegador.',
+    impact: 'Valida de extremo a extremo que la caché local no interfiere, que los puertos 53 y 80 escuchan correctamente y que toda la cadena cliente → DNS → IIS funciona en red.',
     instructions: [
       'En CLI-WIN11, abre Símbolo del sistema (cmd.exe) y ejecuta: ipconfig /flushdns, nslookup www.pixel.local y nslookup 192.168.10.10.',
       'En SRV-PADRE, abre cmd.exe y verifica los puertos con: netstat -ano | findstr :53 y netstat -ano | findstr :80.',
@@ -722,7 +815,8 @@ export const TALLER2_STEPS: LabStep[] = [
     number: 1,
     title: 'Estructura de directorios en KICKS',
     targetVms: ['KICKS-SERVER01', 'KICKS-SERVER02', 'KICKS-CLI01'],
-    summary: 'Crea las carpetas de proyecto, registros y evidencias en los tres nodos de Empresa Kicks.',
+    summary: 'Crea las carpetas de proyecto, web, registros y evidencias en los tres nodos de Empresa Kicks.',
+    impact: 'Prepara en cada equipo las ubicaciones específicas para alojar la intranet, los registros de servicio y las capturas de evidencias antes de configurar la infraestructura redundante.',
     instructions: [
       'En KICKS-SERVER01, crea C:\\Proyecto_Red\\Config, Web, Logs y Evidencias.',
       'En KICKS-SERVER02, crea C:\\Proyecto_Red\\Config, Logs y Evidencias.',
@@ -762,11 +856,12 @@ export const TALLER2_STEPS: LabStep[] = [
     number: 2,
     title: 'IIS e Intranet Corporativa en KICKS-SERVER01',
     targetVms: ['KICKS-SERVER01'],
-    summary: 'Instala el rol IIS, crea el archivo HTML de la intranet y enlaza la Ruta física.',
+    summary: 'Instala el rol IIS en KICKS-SERVER01, crea la página HTML de la intranet corporativa y enlaza su Ruta física.',
+    impact: 'Pone en marcha la intranet interna que visitarán los usuarios mediante www.kicks.local; un error en el HTML o en la ruta física bloquearía la web aunque el DNS resuelva la IP.',
     instructions: [
-      'En KICKS-SERVER01, abre Servicios (services.msc) → "Administrador del Servidor" e instala el rol "Servidor web (IIS)".',
+      'En KICKS-SERVER01, abre el Administrador del servidor (desde Inicio → Administrador del servidor o desde Servicios) e instala el rol "Servidor web (IIS)".',
       'Crea con Bloc de notas el archivo C:\\Proyecto_Red\\Web\\index.html que incluya el texto "KICKS STORE - INTRANET CORPORATIVA" (seleccionando "Todos los archivos (*.*)").',
-      'En Administrador de IIS (inetmgr.exe) → Default Web Site → Configuración avanzada, establece Ruta física = C:\\Proyecto_Red\\Web.',
+      'En Servicios o Administrador del servidor → Administrador de IIS (inetmgr.exe) → Default Web Site → Configuración avanzada, establece Ruta física = C:\\Proyecto_Red\\Web.',
     ],
     commonPitfall: 'Asegúrate de que el texto "KICKS STORE - INTRANET CORPORATIVA" aparezca en el HTML y no guardes con extensión .txt.',
     recommendedTool: 'server-manager',
@@ -806,7 +901,8 @@ export const TALLER2_STEPS: LabStep[] = [
     number: 3,
     title: 'Autorizar Transferencia de Zona en KICKS-SERVER01',
     targetVms: ['KICKS-SERVER01'],
-    summary: 'Permite que KICKS-SERVER02 (192.168.10.11) replique la zona kicks.local.',
+    summary: 'Autoriza en la zona kicks.local que únicamente KICKS-SERVER02 (192.168.10.11) pueda replicar la zona DNS.',
+    impact: 'Por seguridad el maestro bloquea transferencias AXFR; restringirlas solo a la IP del secundario permite la alta disponibilidad sin exponer la tabla interna de nombres a equipos no autorizados.',
     instructions: [
       'En KICKS-SERVER01, abre Servicios (services.msc) → "Administrador de DNS (dnsmgmt.msc)".',
       'Haz clic derecho o pulsa Propiedades sobre la zona directa kicks.local.',
@@ -836,7 +932,8 @@ export const TALLER2_STEPS: LabStep[] = [
     number: 4,
     title: 'Rol DNS y Zona Secundaria en KICKS-SERVER02',
     targetVms: ['KICKS-SERVER02'],
-    summary: 'Instala DNS en el servidor esclavo, crea la zona secundaria kicks.local y replica desde el maestro.',
+    summary: 'Instala el rol DNS en el servidor esclavo, crea la zona secundaria kicks.local y transfiere la réplica desde el maestro.',
+    impact: 'Genera una copia local de solo lectura (kicks.local.dns) en el segundo servidor para garantizar continuidad de resolución de nombres si el DNS principal sufre una caída.',
     instructions: [
       'En KICKS-SERVER02, instala el rol Servidor DNS desde Servicios → "Administrador del Servidor".',
       'Abre Servicios → "Administrador de DNS (dnsmgmt.msc)" y crea una "Zona secundaria" en Zonas de búsqueda directa llamada kicks.local, indicando como servidor maestro 192.168.10.10.',
@@ -890,7 +987,8 @@ export const TALLER2_STEPS: LabStep[] = [
     number: 5,
     title: 'Configuración DNS Redundante en KICKS-CLI01',
     targetVms: ['KICKS-CLI01'],
-    summary: 'Añade el servidor DNS Secundario (192.168.10.11) como DNS Alternativo en el cliente.',
+    summary: 'Añade KICKS-SERVER02 (192.168.10.11) como servidor DNS Alternativo en la tarjeta de red del cliente.',
+    impact: 'Aporta tolerancia a fallos al puesto cliente: si el DNS Preferido deja de responder, Windows redirige automáticamente las consultas al DNS Alternativo sin perder acceso a la intranet.',
     instructions: [
       'En KICKS-CLI01, abre Conexiones de red (ncpa.cpl) → Ethernet0 → Propiedades → TCP/IPv4.',
       'Verifica que el Servidor DNS preferido es 192.168.10.10 y configura el Servidor DNS alternativo con 192.168.10.11.',
@@ -917,7 +1015,8 @@ export const TALLER2_STEPS: LabStep[] = [
     number: 6,
     title: 'Simulación de caída y tolerancia a fallos',
     targetVms: ['KICKS-SERVER01', 'KICKS-CLI01'],
-    summary: 'Detén el DNS primario para comprobar la conmutación automática al secundario y restáuralo después.',
+    summary: 'Detén el DNS primario para comprobar la conmutación automática al secundario desde el cliente y restáuralo después.',
+    impact: 'Demuestra en un escenario real de caída que la red mantiene la resolución de nombres y el acceso web gracias a la réplica secundaria; volver a iniciarlo restaura la redundancia completa.',
     instructions: [
       'En KICKS-SERVER01, abre Servicios (services.msc), busca "Servidor DNS" y pulsa "Detener".',
       'En KICKS-CLI01, ejecuta en cmd.exe: ipconfig /flushdns y nslookup www.kicks.local. Observa el timeout en 192.168.10.10 y la respuesta automática desde 192.168.10.11.',
@@ -971,7 +1070,8 @@ export const TALLER2_STEPS: LabStep[] = [
     number: 7,
     title: 'Reto de ampliación: CNAME tienda y serie SOA',
     targetVms: ['KICKS-SERVER01', 'KICKS-SERVER02', 'KICKS-CLI01'],
-    summary: 'Crea un nuevo alias en el primario, fuerza la actualización en el secundario y verifica desde el cliente.',
+    summary: 'Crea un nuevo alias tienda en el primario, fuerza la transferencia en el secundario y verifica desde el cliente.',
+    impact: 'Ilustra el ciclo de actualización maestro-esclavo: los cambios en el primario suben el número de serie SOA para que el secundario sincronice el nuevo registro y los clientes puedan resolver tienda.kicks.local.',
     instructions: [
       'En KICKS-SERVER01 (dnsmgmt.msc), añade en kicks.local un Alias (CNAME) llamado tienda que apunte a intranet.kicks.local. (incrementará el número de serie SOA).',
       'En KICKS-SERVER02 (dnsmgmt.msc), selecciona la zona secundaria kicks.local y pulsa "Transferir desde maestro" para sincronizar el nuevo registro.',
