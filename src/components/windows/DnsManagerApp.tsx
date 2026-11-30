@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertOctagon,
   Folder,
@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Server,
   Settings,
+  Trash2,
   X,
 } from 'lucide-react';
 import { DnsRecord, DnsZone, FileEntry, VirtualMachine } from '../../types/lab';
@@ -29,6 +30,14 @@ export const DnsManagerApp: React.FC<DnsManagerAppProps> = ({
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(
     vm.dnsZones[0]?.id || null
   );
+  const [zoneToDelete, setZoneToDelete] = useState<DnsZone | null>(null);
+  const [dnsContextMenu, setDnsContextMenu] = useState<
+    | { kind: 'folder'; direction: 'forward' | 'reverse'; x: number; y: number }
+    | { kind: 'zone'; zone: DnsZone; x: number; y: number }
+    | { kind: 'record'; record: DnsRecord; x: number; y: number }
+    | null
+  >(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   // New Zone Wizard State
   const [zoneWizardOpen, setZoneWizardOpen] = useState(false);
@@ -268,8 +277,70 @@ export const DnsManagerApp: React.FC<DnsManagerAppProps> = ({
     onUpdateDns(res.updatedZones, res.updatedFiles);
   };
 
+  const handleConfirmDeleteZone = () => {
+    if (!zoneToDelete) return;
+    const remaining = vm.dnsZones.filter((z) => z.id !== zoneToDelete.id);
+    // Also remove secondary .dns replica file if secondary zone
+    let nextFiles = vm.files;
+    if (zoneToDelete.zoneType === 'secondary') {
+      const dnsPath = `c:\\windows\\system32\\dns\\${zoneToDelete.name.toLowerCase()}.dns`;
+      nextFiles = vm.files.filter((f) => f.path.toLowerCase() !== dnsPath);
+    }
+    onUpdateDns(remaining, nextFiles);
+    if (selectedZoneId === zoneToDelete.id) {
+      const sameDir = remaining.find((z) => z.direction === zoneToDelete.direction);
+      setSelectedZoneId(sameDir?.id || remaining[0]?.id || null);
+    }
+    setZoneToDelete(null);
+  };
+
+  const handleDeleteRecord = (recordId: string) => {
+    if (!selectedZone || selectedZone.zoneType === 'secondary') return;
+    const targetRec = selectedZone.records.find((r) => r.id === recordId);
+    if (!targetRec || targetRec.type === 'SOA' || targetRec.type === 'NS') return;
+    const nextSerial = selectedZone.soaSerial + 1;
+    const updatedZones = vm.dnsZones.map((z) => {
+      if (z.id !== selectedZone.id) return z;
+      return {
+        ...z,
+        soaSerial: nextSerial,
+        records: z.records
+          .filter((r) => r.id !== recordId)
+          .map((r) =>
+            r.type === 'SOA'
+              ? { ...r, data: `[${nextSerial}], ${vm.hostname.toLowerCase()}.${z.name}.` }
+              : r
+          ),
+      };
+    });
+    onUpdateDns(updatedZones);
+  };
+
+  const openContextAt = (
+    e: React.MouseEvent,
+    menu:
+      | { kind: 'folder'; direction: 'forward' | 'reverse' }
+      | { kind: 'zone'; zone: DnsZone }
+      | { kind: 'record'; record: DnsRecord }
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = rootRef.current?.getBoundingClientRect();
+    const rawX = e.clientX - (rect?.left || 0);
+    const rawY = e.clientY - (rect?.top || 0);
+    const maxW = rect?.width || 720;
+    const maxH = rect?.height || 420;
+    const x = Math.max(4, Math.min(rawX, maxW - 220));
+    const y = Math.max(4, Math.min(rawY, maxH - 180));
+    setDnsContextMenu({ ...menu, x, y } as typeof dnsContextMenu);
+  };
+
   return (
-    <div className="flex flex-col h-full bg-white text-slate-900 text-xs relative select-none">
+    <div
+      ref={rootRef}
+      onClick={() => setDnsContextMenu(null)}
+      className="flex flex-col h-full bg-white text-slate-900 text-xs relative select-none"
+    >
       {/* Classic MMC Console Strip */}
       <div className="px-3 py-1 bg-[#EAECEF] border-b border-slate-300 flex items-center justify-between text-[11px] text-slate-600">
         <div className="flex items-center gap-1.5 font-medium truncate">
@@ -350,14 +421,25 @@ export const DnsManagerApp: React.FC<DnsManagerAppProps> = ({
         )}
 
         {selectedZone && (
-          <button
-            type="button"
-            onClick={openZoneProperties}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 font-medium"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            Propiedades
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={openZoneProperties}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 font-medium"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              Propiedades
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoneToDelete(selectedZone)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-red-200 bg-white hover:bg-red-50 text-red-700 font-medium"
+              title="Eliminar la zona DNS seleccionada"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Eliminar zona
+            </button>
+          </>
         )}
 
         {selectedZone && selectedZone.zoneType === 'secondary' && (
@@ -398,6 +480,10 @@ export const DnsManagerApp: React.FC<DnsManagerAppProps> = ({
                   setSelectedFolder('forward');
                   setSelectedZoneId(forwardZones[0]?.id || null);
                 }}
+                onContextMenu={(e) => {
+                  setSelectedFolder('forward');
+                  openContextAt(e, { kind: 'folder', direction: 'forward' });
+                }}
                 className={`w-full flex items-center gap-1.5 px-2 py-1 rounded text-left ${
                   selectedFolder === 'forward' && !selectedZoneId
                     ? 'bg-[#CCE8FF] font-semibold'
@@ -415,6 +501,11 @@ export const DnsManagerApp: React.FC<DnsManagerAppProps> = ({
                     onClick={() => {
                       setSelectedFolder('forward');
                       setSelectedZoneId(z.id);
+                    }}
+                    onContextMenu={(e) => {
+                      setSelectedFolder('forward');
+                      setSelectedZoneId(z.id);
+                      openContextAt(e, { kind: 'zone', zone: z });
                     }}
                     className={`w-full flex items-center justify-between px-2 py-1 rounded text-left ${
                       selectedZoneId === z.id
@@ -442,6 +533,10 @@ export const DnsManagerApp: React.FC<DnsManagerAppProps> = ({
                   setSelectedFolder('reverse');
                   setSelectedZoneId(reverseZones[0]?.id || null);
                 }}
+                onContextMenu={(e) => {
+                  setSelectedFolder('reverse');
+                  openContextAt(e, { kind: 'folder', direction: 'reverse' });
+                }}
                 className={`w-full flex items-center gap-1.5 px-2 py-1 rounded text-left ${
                   selectedFolder === 'reverse' && !selectedZoneId
                     ? 'bg-[#CCE8FF] font-semibold'
@@ -459,6 +554,11 @@ export const DnsManagerApp: React.FC<DnsManagerAppProps> = ({
                     onClick={() => {
                       setSelectedFolder('reverse');
                       setSelectedZoneId(z.id);
+                    }}
+                    onContextMenu={(e) => {
+                      setSelectedFolder('reverse');
+                      setSelectedZoneId(z.id);
+                      openContextAt(e, { kind: 'zone', zone: z });
                     }}
                     className={`w-full flex items-center justify-between px-2 py-1 rounded text-left ${
                       selectedZoneId === z.id
@@ -548,30 +648,59 @@ export const DnsManagerApp: React.FC<DnsManagerAppProps> = ({
                       <th className="py-1.5 px-2 font-medium">Nombre</th>
                       <th className="py-1.5 px-2 font-medium">Tipo</th>
                       <th className="py-1.5 px-2 font-medium">Datos</th>
+                      {selectedZone.zoneType === 'primary' && (
+                        <th className="py-1.5 px-2 font-medium text-right">Acción</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
-                    {selectedZone.records.map((rec) => (
-                      <tr key={rec.id} className="border-b border-slate-100 hover:bg-slate-50">
-                        <td className="py-1.5 px-2 font-mono text-[11px]">{rec.name}</td>
-                        <td className="py-1.5 px-2 font-semibold text-slate-700">
-                          {rec.type === 'A'
-                            ? 'Host (A)'
-                            : rec.type === 'CNAME'
-                            ? 'Alias (CNAME)'
-                            : rec.type === 'MX'
-                            ? 'Intercambiador de correo (MX)'
-                            : rec.type === 'PTR'
-                            ? 'Puntero (PTR)'
-                            : rec.type === 'SOA'
-                            ? 'Inicio de autoridad (SOA)'
-                            : 'Servidor de nombres (NS)'}
-                        </td>
-                        <td className="py-1.5 px-2 font-mono text-[11px] tabular-nums">
-                          {rec.type === 'MX' ? `[${rec.priority ?? 10}] ${rec.data}` : rec.data}
-                        </td>
-                      </tr>
-                    ))}
+                    {selectedZone.records.map((rec) => {
+                      const canDeleteRecord =
+                        selectedZone.zoneType === 'primary' && rec.type !== 'SOA' && rec.type !== 'NS';
+                      return (
+                        <tr
+                          key={rec.id}
+                          onContextMenu={(e) => {
+                            if (canDeleteRecord) {
+                              openContextAt(e, { kind: 'record', record: rec });
+                            }
+                          }}
+                          className="border-b border-slate-100 hover:bg-slate-50"
+                        >
+                          <td className="py-1.5 px-2 font-mono text-[11px]">{rec.name}</td>
+                          <td className="py-1.5 px-2 font-semibold text-slate-700">
+                            {rec.type === 'A'
+                              ? 'Host (A)'
+                              : rec.type === 'CNAME'
+                              ? 'Alias (CNAME)'
+                              : rec.type === 'MX'
+                              ? 'Intercambiador de correo (MX)'
+                              : rec.type === 'PTR'
+                              ? 'Puntero (PTR)'
+                              : rec.type === 'SOA'
+                              ? 'Inicio de autoridad (SOA)'
+                              : 'Servidor de nombres (NS)'}
+                          </td>
+                          <td className="py-1.5 px-2 font-mono text-[11px] tabular-nums">
+                            {rec.type === 'MX' ? `[${rec.priority ?? 10}] ${rec.data}` : rec.data}
+                          </td>
+                          {selectedZone.zoneType === 'primary' && (
+                            <td className="py-1.5 px-2 text-right">
+                              {canDeleteRecord && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteRecord(rec.id)}
+                                  title="Eliminar registro"
+                                  className="p-1 rounded hover:bg-red-100 text-slate-400 hover:text-red-700 inline-flex items-center"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -982,6 +1111,204 @@ export const DnsManagerApp: React.FC<DnsManagerAppProps> = ({
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {/* Delete Zone Confirmation Modal */}
+      {zoneToDelete && (
+        <div className="absolute inset-0 bg-slate-900/45 flex items-center justify-center p-4 z-50">
+          <div className="w-full max-w-md bg-white border border-slate-400 shadow-2xl rounded overflow-hidden">
+            <div className="px-4 py-2.5 bg-red-700 text-white flex items-center justify-between font-semibold">
+              <span>Eliminar zona DNS</span>
+              <button type="button" onClick={() => setZoneToDelete(null)}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-2 text-xs text-slate-800">
+              <p>
+                ¿Seguro que deseas eliminar la zona{' '}
+                <strong>{zoneToDelete.name}</strong> (
+                {zoneToDelete.direction === 'forward'
+                  ? 'Zona de búsqueda directa'
+                  : 'Zona de búsqueda inversa'}
+                )?
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Se borrarán todos los registros de recurso almacenados en esta zona en {vm.hostname}.
+              </p>
+            </div>
+            <div className="px-4 py-2.5 bg-[#F3F4F6] border-t border-slate-200 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleConfirmDeleteZone}
+                className="px-3.5 py-1.5 rounded bg-red-700 hover:bg-red-800 text-white font-semibold"
+              >
+                Sí, eliminar zona
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoneToDelete(null)}
+                className="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Right-Click Context Menu */}
+      {dnsContextMenu && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{ left: dnsContextMenu.x, top: dnsContextMenu.y }}
+          className="absolute w-56 bg-white border border-slate-300 shadow-xl rounded py-1 z-50 text-xs text-slate-800"
+        >
+          {dnsContextMenu.kind === 'folder' && (
+            <button
+              type="button"
+              onClick={() => {
+                const dir = dnsContextMenu.direction;
+                setDnsContextMenu(null);
+                openNewZoneWizard(dir);
+              }}
+              className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] font-semibold text-[#005A9E] flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Zona nueva...</span>
+            </button>
+          )}
+
+          {dnsContextMenu.kind === 'zone' && (
+            <>
+              {dnsContextMenu.zone.zoneType === 'primary' &&
+                dnsContextMenu.zone.direction === 'forward' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedZoneId(dnsContextMenu.zone.id);
+                        setDnsContextMenu(null);
+                        setRecName('');
+                        setRecData('');
+                        setRecPtrCheck(false);
+                        setRecordModal('A');
+                      }}
+                      className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] font-medium"
+                    >
+                      Host nuevo (A)...
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedZoneId(dnsContextMenu.zone.id);
+                        setDnsContextMenu(null);
+                        setRecName('');
+                        setRecData('');
+                        setRecordModal('CNAME');
+                      }}
+                      className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA]"
+                    >
+                      Alias nuevo (CNAME)...
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedZoneId(dnsContextMenu.zone.id);
+                        setDnsContextMenu(null);
+                        setRecName('');
+                        setRecData('');
+                        setRecPriority('10');
+                        setRecordModal('MX');
+                      }}
+                      className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA]"
+                    >
+                      MX nuevo...
+                    </button>
+                    <div className="my-1 border-t border-slate-200" />
+                  </>
+                )}
+
+              {dnsContextMenu.zone.zoneType === 'primary' &&
+                dnsContextMenu.zone.direction === 'reverse' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedZoneId(dnsContextMenu.zone.id);
+                        setDnsContextMenu(null);
+                        setRecName('');
+                        setRecData('');
+                        setRecordModal('PTR');
+                      }}
+                      className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] font-medium"
+                    >
+                      Puntero nuevo (PTR)...
+                    </button>
+                    <div className="my-1 border-t border-slate-200" />
+                  </>
+                )}
+
+              {dnsContextMenu.zone.zoneType === 'secondary' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const z = dnsContextMenu.zone;
+                      setDnsContextMenu(null);
+                      const res = transferZoneFromMaster(vm, z.id, allVms);
+                      if (!res.ok) onLogZoneTransferError();
+                      onUpdateDns(res.updatedZones, res.updatedFiles);
+                    }}
+                    className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] text-[#005A9E] font-semibold flex items-center gap-1.5"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Transferir desde maestro</span>
+                  </button>
+                  <div className="my-1 border-t border-slate-200" />
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedZoneId(dnsContextMenu.zone.id);
+                  setDnsContextMenu(null);
+                  openZoneProperties();
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] flex items-center gap-1.5"
+              >
+                <Settings className="w-3.5 h-3.5 text-slate-500" />
+                <span>Propiedades</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const z = dnsContextMenu.zone;
+                  setDnsContextMenu(null);
+                  setZoneToDelete(z);
+                }}
+                className="w-full px-3 py-1.5 text-left hover:bg-red-50 text-red-700 flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Eliminar zona</span>
+              </button>
+            </>
+          )}
+
+          {dnsContextMenu.kind === 'record' && (
+            <button
+              type="button"
+              onClick={() => {
+                const id = dnsContextMenu.record.id;
+                setDnsContextMenu(null);
+                handleDeleteRecord(id);
+              }}
+              className="w-full px-3 py-1.5 text-left hover:bg-red-50 text-red-700 flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Eliminar registro ({dnsContextMenu.record.name})</span>
+            </button>
+          )}
         </div>
       )}
     </div>

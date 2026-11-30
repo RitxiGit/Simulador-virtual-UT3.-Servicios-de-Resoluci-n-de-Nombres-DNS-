@@ -108,6 +108,90 @@ export function createFolder(files: FileEntry[], folderPath: string): FileEntry[
   ];
 }
 
+const PROTECTED_SYSTEM_PATHS = new Set([
+  'c:',
+  'c:\\users',
+  'c:\\users\\administrador',
+  'c:\\users\\administrador\\desktop',
+  'c:\\users\\administrador\\documents',
+  'c:\\users\\administrador\\downloads',
+  'c:\\users\\administrador\\pictures',
+  'c:\\windows',
+  'c:\\windows\\system32',
+  'c:\\windows\\system32\\drivers',
+  'c:\\windows\\system32\\drivers\\etc',
+  'c:\\windows\\system32\\drivers\\etc\\hosts',
+  'c:\\windows\\system32\\dns',
+  'c:\\inetpub',
+  'c:\\inetpub\\wwwroot',
+]);
+
+export function isProtectedSystemPath(targetPath: string): boolean {
+  return PROTECTED_SYSTEM_PATHS.has(normalizeWinPath(targetPath).toLowerCase());
+}
+
+export function deleteEntry(files: FileEntry[], targetPath: string): FileEntry[] {
+  const norm = normalizeWinPath(targetPath).toLowerCase();
+  if (PROTECTED_SYSTEM_PATHS.has(norm)) return files;
+  return files.filter((f) => {
+    const fNorm = normalizeWinPath(f.path).toLowerCase();
+    return fNorm !== norm && !fNorm.startsWith(`${norm}\\`);
+  });
+}
+
+export function renameEntry(
+  files: FileEntry[],
+  targetPath: string,
+  newName: string
+): FileEntry[] {
+  const cleanName = newName.trim().replace(/[\\/:*?"<>|]/g, '');
+  if (!cleanName) return files;
+  const norm = normalizeWinPath(targetPath);
+  const normLower = norm.toLowerCase();
+  if (PROTECTED_SYSTEM_PATHS.has(normLower)) return files;
+
+  const parent = getParentPath(norm);
+  const nextPath = `${parent}\\${cleanName}`;
+  const nextPathLower = nextPath.toLowerCase();
+
+  // Prevent collision with another existing entry
+  const collision = files.some(
+    (f) =>
+      normalizeWinPath(f.path).toLowerCase() === nextPathLower &&
+      normalizeWinPath(f.path).toLowerCase() !== normLower
+  );
+  if (collision) return files;
+
+  const now = new Date().toLocaleString('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  return files.map((f) => {
+    const fNorm = normalizeWinPath(f.path);
+    const fLower = fNorm.toLowerCase();
+    if (fLower === normLower) {
+      return {
+        ...f,
+        name: cleanName,
+        path: nextPath,
+        modifiedAt: now,
+      };
+    }
+    if (fLower.startsWith(`${normLower}\\`)) {
+      const suffix = fNorm.slice(norm.length);
+      return {
+        ...f,
+        path: `${nextPath}${suffix}`,
+      };
+    }
+    return f;
+  });
+}
+
 export function parseHostsFile(vm: VirtualMachine): Record<string, string> {
   const hosts = getFile(vm, 'C:\\Windows\\System32\\drivers\\etc\\hosts');
   const map: Record<string, string> = {};

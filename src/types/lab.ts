@@ -127,6 +127,7 @@ export interface LabStep {
   instructions: string[];
   commonPitfall: string;
   recommendedTool: AppId;
+  completedNote?: string;
   validate: (vms: Record<string, VirtualMachine>, workshopLog: WorkshopLog) => StepCheckResult;
 }
 
@@ -139,6 +140,7 @@ export interface WorkshopLog {
   edgeLoadedUrls: string[];
   executedCommands: { vmId: string; command: string; timestamp: string }[];
   errorsEncountered: { title: string; detail: string; timestamp: string }[];
+  skippedStepIds: string[];
 }
 
 export interface StepTimingEntry {

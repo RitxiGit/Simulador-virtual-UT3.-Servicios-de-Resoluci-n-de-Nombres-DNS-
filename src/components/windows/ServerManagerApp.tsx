@@ -287,7 +287,7 @@ export const ServerManagerApp: React.FC<ServerManagerAppProps> = ({ vm, onInstal
                         <div>
                           <div className="font-semibold">Instalación correcta en {vm.hostname}</div>
                           <div className="text-[11px] mt-1">
-                            Ya puedes abrir las consolas administrativas (Administrador de DNS / IIS) desde el escritorio o el menú Inicio.
+                            Ya puedes abrir el Administrador de DNS desde <strong>Servicios (services.msc)</strong> y el Administrador de IIS desde el menú Inicio o el escritorio.
                           </div>
                         </div>
                       </div>

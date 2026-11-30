@@ -39,6 +39,7 @@ function createInitialLog(): WorkshopLog {
     edgeLoadedUrls: [],
     executedCommands: [],
     errorsEncountered: [],
+    skippedStepIds: [],
   };
 }
 
@@ -102,8 +103,12 @@ export default function App() {
     return currentVms[activeVmId] || Object.values(currentVms)[0];
   }, [currentVms, activeVmId]);
 
-  const allCurrentStepsPassed = useMemo(() => {
-    return currentSteps.every((s) => s.validate(currentVms, currentLog).passed);
+  const allCurrentStepsResolved = useMemo(() => {
+    return currentSteps.every(
+      (s) =>
+        s.validate(currentVms, currentLog).passed ||
+        currentLog.skippedStepIds.includes(s.id)
+    );
   }, [currentSteps, currentVms, currentLog]);
 
   const resetTimerRefs = () => {
@@ -205,13 +210,13 @@ export default function App() {
     };
   }, [mode, reportOpen, activeWorkshop, currentStepIdx, currentSteps, setCurrentTelemetry]);
 
-  // Capture endTime silently when all steps are completed
+  // Capture endTime silently when all steps are completed or resolved
   useEffect(() => {
-    if (!mode || !allCurrentStepsPassed) return;
+    if (!mode || !allCurrentStepsResolved) return;
     setCurrentTelemetry((prev) =>
       prev.endTime === null ? { ...prev, endTime: Date.now() } : prev
     );
-  }, [mode, allCurrentStepsPassed, setCurrentTelemetry]);
+  }, [mode, allCurrentStepsResolved, setCurrentTelemetry]);
 
   const handleStartWorkshop = (selectedMode: WorkshopMode) => {
     resetTimerRefs();
@@ -298,6 +303,16 @@ export default function App() {
         },
       ],
     }));
+  };
+
+  const handleSkipStep = (stepId: string) => {
+    setCurrentLog((prev) => ({
+      ...prev,
+      skippedStepIds: prev.skippedStepIds.includes(stepId)
+        ? prev.skippedStepIds
+        : [...prev.skippedStepIds, stepId],
+    }));
+    setCurrentStepIdx((i) => Math.min(currentSteps.length - 1, i + 1));
   };
 
   const appTitles: Record<AppId, string> = {
@@ -582,9 +597,12 @@ export default function App() {
             onSelectVm={setActiveVmId}
             onOpenTool={(appId, opts) => handleOpenApp(appId, opts)}
             onRecordStepCheck={handleRecordStepCheck}
+            onSkipStep={handleSkipStep}
             onNextStep={() => {
-              const res = currentSteps[currentStepIdx].validate(currentVms, currentLog);
-              if (res.passed) {
+              const step = currentSteps[currentStepIdx];
+              const res = step.validate(currentVms, currentLog);
+              const isSkipped = currentLog.skippedStepIds.includes(step.id);
+              if (res.passed || isSkipped) {
                 setCurrentStepIdx((i) => Math.min(currentSteps.length - 1, i + 1));
               }
             }}

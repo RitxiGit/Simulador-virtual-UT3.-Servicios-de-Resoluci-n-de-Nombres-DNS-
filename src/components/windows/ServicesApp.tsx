@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
-import { Play, RotateCw, Settings, Square } from 'lucide-react';
-import { ServiceState, VirtualMachine } from '../../types/lab';
+import { Globe, Play, RotateCw, Server, Settings, Square } from 'lucide-react';
+import { AppId, ServiceState, VirtualMachine } from '../../types/lab';
 
 interface ServicesAppProps {
   vm: VirtualMachine;
   onUpdateServices: (services: ServiceState[], stoppedDns?: boolean) => void;
+  onOpenApp?: (appId: AppId) => void;
 }
 
-export const ServicesApp: React.FC<ServicesAppProps> = ({ vm, onUpdateServices }) => {
+export const ServicesApp: React.FC<ServicesAppProps> = ({
+  vm,
+  onUpdateServices,
+  onOpenApp,
+}) => {
   const [selectedName, setSelectedName] = useState<string>(vm.services[0]?.name || '');
   const selected = vm.services.find((s) => s.name === selectedName);
 
@@ -19,7 +24,7 @@ export const ServicesApp: React.FC<ServicesAppProps> = ({ vm, onUpdateServices }
   return (
     <div className="flex flex-col h-full bg-white text-slate-900 text-xs select-none">
       {/* Toolbar */}
-      <div className="px-3 py-1.5 bg-[#F3F4F6] border-b border-slate-200 flex items-center justify-between">
+      <div className="px-3 py-1.5 bg-[#F3F4F6] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div className="font-semibold text-slate-800 flex items-center gap-1.5">
           <Settings className="w-4 h-4 text-[#005A9E]" />
           <span>Servicios (services.msc) · {vm.hostname}</span>
@@ -53,10 +58,37 @@ export const ServicesApp: React.FC<ServicesAppProps> = ({ vm, onUpdateServices }
         )}
       </div>
 
+      {/* Server Consoles Strip (Accessible from Services on Windows Server) */}
+      {vm.os === 'Windows Server 2022' && onOpenApp && (
+        <div className="px-3 py-1.5 bg-[#F0F7FF] border-b border-[#CCE8FF] flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-[#004578]">
+            Consolas administrativas del servidor:
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onOpenApp('server-manager')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white border border-[#005A9E] hover:bg-[#E1EFFA] text-[#005A9E] font-semibold"
+            >
+              <Server className="w-3.5 h-3.5" />
+              <span>Administrador del servidor</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenApp('dns-manager')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white border border-[#005A9E] hover:bg-[#E1EFFA] text-[#005A9E] font-semibold"
+            >
+              <Globe className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Administrador de DNS (dnsmgmt.msc)</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Split Pane */}
       <div className="flex-1 flex min-h-0">
         {/* Description Panel */}
-        <div className="w-56 border-r border-slate-200 bg-[#FAFAFA] p-3 flex flex-col justify-between shrink-0">
+        <div className="w-56 border-r border-slate-200 bg-[#FAFAFA] p-3 flex flex-col justify-between shrink-0 overflow-y-auto">
           {selected ? (
             <div className="space-y-3">
               <div>
@@ -81,6 +113,16 @@ export const ServicesApp: React.FC<ServicesAppProps> = ({ vm, onUpdateServices }
                     className="w-full py-1.5 px-3 rounded bg-red-700 text-white font-medium hover:bg-red-800 text-left"
                   >
                     Detener el servicio
+                  </button>
+                )}
+
+                {selected.name === 'DNS' && vm.os === 'Windows Server 2022' && onOpenApp && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenApp('dns-manager')}
+                    className="w-full py-1.5 px-3 rounded border border-[#005A9E] bg-white hover:bg-[#F0F7FF] text-[#005A9E] font-medium text-left"
+                  >
+                    Abrir Administrador de DNS
                   </button>
                 )}
               </div>

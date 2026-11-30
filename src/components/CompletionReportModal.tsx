@@ -1,5 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Check, CheckCircle2, Clock, Copy, Download, Printer, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Download,
+  Printer,
+  X,
+} from 'lucide-react';
 import { LabStep, SessionTelemetry, VirtualMachine, WorkshopLog } from '../types/lab';
 import { downloadEvaluationQuizHtml } from '../data/evaluationQuizHtml';
 
@@ -38,8 +48,13 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [snapshotNow] = useState(() => Date.now());
 
-  const results = steps.map((s) => ({ step: s, res: s.validate(vms, log) }));
+  const results = steps.map((s) => {
+    const res = s.validate(vms, log);
+    const skipped = !res.passed && log.skippedStepIds.includes(s.id);
+    return { step: s, res, skipped };
+  });
   const passedCount = results.filter((r) => r.res.passed).length;
+  const skippedSteps = results.filter((r) => r.skipped);
   const effectiveEndTime = telemetry.endTime ?? snapshotNow;
   const issuedAt = new Date(effectiveEndTime).toLocaleString('es-ES');
 
@@ -76,6 +91,13 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
       `Práctica: ${workshopTitle}`,
       `Fecha: ${issuedAt}`,
       `Progreso verificado: ${passedCount} / ${steps.length} pasos completados`,
+      ...(skippedSteps.length > 0
+        ? [
+            `Pasos saltados por bloqueo (${skippedSteps.length}): ${skippedSteps
+              .map((s) => `Paso ${s.step.number} (${s.step.title})`)
+              .join(', ')}`,
+          ]
+        : []),
       ``,
       `BLOQUE DE TEMPORALIZACIÓN Y RENDIMIENTO:`,
       `- Inicio: ${formatHour(telemetry.startTime)} | Fin: ${formatHour(effectiveEndTime)}${telemetry.endTime === null ? ' (en curso)' : ''}`,
@@ -90,11 +112,17 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
         : []),
       ``,
       `Detalle por pasos:`,
-      ...results.map(({ step, res }) => {
+      ...results.map(({ step, res, skipped }) => {
         const st = timingStats.stepMap.get(step.id);
         const dur = formatDurationMmSs(st?.activeMs || 0);
         const fails = st?.failedChecks || 0;
-        return `  ${res.passed ? '[OK]' : '[PENDIENTE]'} Paso ${step.number}: ${step.title} · Tiempo: ${dur}${fails > 0 ? ` (${fails} fallos)` : ''}`;
+        const statusTag = res.passed
+          ? '[OK]'
+          : skipped
+          ? '[SALTADO POR BLOQUEO]'
+          : '[PENDIENTE]';
+        const note = res.passed && step.completedNote ? ` — ${step.completedNote}` : '';
+        return `  ${statusTag} Paso ${step.number}: ${step.title} · Tiempo: ${dur}${fails > 0 ? ` (${fails} fallos)` : ''}${note}`;
       }),
       ``,
       `Comandos ejecutados (${log.executedCommands.length}):`,
@@ -134,10 +162,13 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 12px 0; }
   .kpi { background: #F4F6F9; border: 1px solid #D8DEE6; border-radius: 6px; padding: 10px; font-size: 13px; }
   .kpi strong { display: block; font-size: 15px; color: #005A9E; margin-top: 2px; }
+  .warn-box { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
   table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 13px; }
-  th, td { border: 1px solid #D8DEE6; padding: 8px 10px; text-align: left; }
+  th, td { border: 1px solid #D8DEE6; padding: 8px 10px; text-align: left; vertical-align: top; }
   th { background: #F4F6F9; }
+  .note { display: block; font-size: 11px; color: #475569; margin-top: 3px; }
   .ok { color: #047857; font-weight: 600; }
+  .skipped { color: #B45309; font-weight: 600; }
   .pending { color: #B91C1C; font-weight: 600; }
   pre { background: #0C0C0C; color: #E2E8F0; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
   @media print { body { background: #fff; margin: 0; } .card { border: 1px solid #CBD5E1; } }
@@ -149,6 +180,13 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
     <p><strong>Práctica:</strong> ${workshopTitle}</p>
     <p><strong>Fecha de emisión:</strong> ${issuedAt}</p>
     <p><strong>Progreso verificado:</strong> ${passedCount} / ${steps.length} pasos superados</p>
+    ${
+      skippedSteps.length > 0
+        ? `<div class="warn-box"><strong>Pasos avanzados por bloqueo (${skippedSteps.length}):</strong> ${skippedSteps
+            .map((s) => `Paso ${s.step.number} (${s.step.title})`)
+            .join(', ')}</div>`
+        : ''
+    }
   </div>
   <div class="card">
     <h2>Bloque de Temporalización y Rendimiento</h2>
@@ -159,14 +197,22 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
       <div class="kpi">Estimación PC/VM real (1,8x–2,5x)<strong>${formatDurationMmSs(timingStats.realMinMs)} – ${formatDurationMmSs(timingStats.realMaxMs)}</strong></div>
     </div>
     <table>
-      <thead><tr><th>Paso</th><th>Descripción</th><th>Tiempo</th><th>Bloqueos</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Paso</th><th>Descripción y resumen</th><th>Tiempo</th><th>Bloqueos</th><th>Estado</th></tr></thead>
       <tbody>
         ${results
           .map((r) => {
             const st = timingStats.stepMap.get(r.step.id);
-            return `<tr><td>${r.step.number}</td><td>${r.step.title}</td><td>${formatDurationMmSs(st?.activeMs || 0)}</td><td>${st?.failedChecks || 0}</td><td class="${
-              r.res.passed ? 'ok' : 'pending'
-            }">${r.res.passed ? 'Completado' : 'Pendiente'}</td></tr>`;
+            const statusClass = r.res.passed ? 'ok' : r.skipped ? 'skipped' : 'pending';
+            const statusText = r.res.passed
+              ? 'Completado'
+              : r.skipped
+              ? 'Saltado (bloqueo)'
+              : 'Pendiente';
+            const noteHtml =
+              r.res.passed && r.step.completedNote
+                ? `<span class="note">${r.step.completedNote}</span>`
+                : '';
+            return `<tr><td>${r.step.number}</td><td><strong>${r.step.title}</strong>${noteHtml}</td><td>${formatDurationMmSs(st?.activeMs || 0)}</td><td>${st?.failedChecks || 0}</td><td class="${statusClass}">${statusText}</td></tr>`;
           })
           .join('')}
       </tbody>
@@ -192,8 +238,8 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  return (
-    <div className="print-report-root fixed inset-0 bg-slate-900/55 flex items-center justify-center p-2 sm:p-4 z-50">
+  return createPortal(
+    <div className="print-report-root fixed inset-0 bg-slate-900/55 flex items-center justify-center p-2 sm:p-4 z-[9998]">
       <div className="print-report-card w-full max-w-2xl bg-white border border-[#D8DEE6] rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
         {/* Header */}
         <div className="px-4 py-2.5 bg-[#005A9E] text-white flex items-center justify-between gap-2 shrink-0">
@@ -234,6 +280,20 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
               <div className="font-semibold text-slate-900 tabular-nums truncate">{issuedAt}</div>
             </div>
           </div>
+
+          {skippedSteps.length > 0 && (
+            <div className="p-2.5 rounded border border-amber-300 bg-amber-50 text-amber-950 flex items-start gap-2 text-[11px]">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <strong>
+                  Pasos avanzados por bloqueo ({skippedSteps.length}):
+                </strong>{' '}
+                {skippedSteps
+                  .map((s) => `Paso ${s.step.number} (${s.step.title})`)
+                  .join(' · ')}
+              </div>
+            </div>
+          )}
 
           {/* Timing & Performance Block */}
           <div className="border border-[#D8DEE6] rounded bg-[#F9FAFB] p-2.5 space-y-2">
@@ -299,42 +359,56 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
           {/* Compact 2-Column Checklist + Per-Step Duration Grid */}
           <div>
             <div className="font-semibold text-slate-800 mb-1.5 flex items-center justify-between">
-              <span>Desglose por pasos (estado y tiempo invertido)</span>
+              <span>Desglose por pasos (estado, resumen y tiempo)</span>
               <span className="text-[11px] font-normal text-slate-500">
                 {Math.round((passedCount / steps.length) * 100)}% completado
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-              {results.map(({ step, res }) => {
+              {results.map(({ step, res, skipped }) => {
                 const st = timingStats.stepMap.get(step.id);
                 const dur = formatDurationMmSs(st?.activeMs || 0);
                 const fails = st?.failedChecks || 0;
                 return (
                   <div
                     key={step.id}
-                    className={`px-2.5 py-1.5 rounded border flex items-center justify-between gap-2 ${
+                    title={res.passed ? step.completedNote : undefined}
+                    className={`px-2.5 py-1.5 rounded border space-y-0.5 ${
                       res.passed
                         ? 'border-emerald-200 bg-emerald-50/50 text-slate-900'
-                        : 'border-amber-200 bg-amber-50/50 text-slate-700'
+                        : skipped
+                        ? 'border-amber-300 bg-amber-50/70 text-amber-950'
+                        : 'border-slate-200 bg-slate-50 text-slate-700'
                     }`}
                   >
-                    <span className="truncate font-medium min-w-0">
-                      <span className="font-mono text-slate-500 mr-1">{step.number}.</span>
-                      {step.title}
-                    </span>
-                    <span className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] tabular-nums">
-                      <span className="text-slate-500">{dur}</span>
-                      {fails > 0 && (
-                        <span className="text-red-700 font-sans font-medium">· {fails}F</span>
-                      )}
-                      <span
-                        className={`font-sans font-semibold ${
-                          res.passed ? 'text-emerald-700' : 'text-amber-700'
-                        }`}
-                      >
-                        {res.passed ? 'OK' : 'Pend.'}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-medium min-w-0">
+                        <span className="font-mono text-slate-500 mr-1">{step.number}.</span>
+                        {step.title}
                       </span>
-                    </span>
+                      <span className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] tabular-nums">
+                        <span className="text-slate-500">{dur}</span>
+                        {fails > 0 && (
+                          <span className="text-red-700 font-sans font-medium">· {fails}F</span>
+                        )}
+                        <span
+                          className={`font-sans font-semibold ${
+                            res.passed
+                              ? 'text-emerald-700'
+                              : skipped
+                              ? 'text-amber-700'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          {res.passed ? 'OK' : skipped ? 'Saltado' : 'Pend.'}
+                        </span>
+                      </span>
+                    </div>
+                    {res.passed && step.completedNote && (
+                      <div className="text-[10px] text-slate-600 leading-snug line-clamp-2">
+                        {step.completedNote}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -413,6 +487,7 @@ export const CompletionReportModal: React.FC<CompletionReportModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

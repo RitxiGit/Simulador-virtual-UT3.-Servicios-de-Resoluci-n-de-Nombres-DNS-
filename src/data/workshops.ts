@@ -19,6 +19,12 @@ const DEFAULT_IIS_HTML = `<!DOCTYPE html>
 function createBaseFiles(isServer: boolean): VirtualMachine['files'] {
   const base: VirtualMachine['files'] = [
     { name: 'C:', path: 'C:', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'Users', path: 'C:\\Users', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'Administrador', path: 'C:\\Users\\Administrador', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'Escritorio', path: 'C:\\Users\\Administrador\\Desktop', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'Documentos', path: 'C:\\Users\\Administrador\\Documents', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'Descargas', path: 'C:\\Users\\Administrador\\Downloads', type: 'folder', modifiedAt: '14/03/2026 09:00' },
+    { name: 'Imágenes', path: 'C:\\Users\\Administrador\\Pictures', type: 'folder', modifiedAt: '14/03/2026 09:00' },
     { name: 'Windows', path: 'C:\\Windows', type: 'folder', modifiedAt: '14/03/2026 09:00' },
     { name: 'System32', path: 'C:\\Windows\\System32', type: 'folder', modifiedAt: '14/03/2026 09:00' },
     { name: 'drivers', path: 'C:\\Windows\\System32\\drivers', type: 'folder', modifiedAt: '14/03/2026 09:00' },
@@ -337,6 +343,8 @@ export const TALLER1_STEPS: LabStep[] = [
     ],
     commonPitfall: 'Revisa que las rutas coincidan exactamente (por ejemplo, Proyecto_Red con guion bajo y sin espacios).',
     recommendedTool: 'explorer',
+    completedNote:
+      'Se ha creado la jerarquía de carpetas en C: para alojar la web de IIS, configuraciones y capturas de evidencias en los tres equipos.',
     validate: (vms) => {
       const p = vms['SRV-PADRE'];
       const d = vms['SRV-DELEGADO'];
@@ -374,6 +382,8 @@ export const TALLER1_STEPS: LabStep[] = [
     ],
     commonPitfall: 'Si abres el Bloc de notas sin permisos de Administrador, Windows bloqueará el guardado con un diálogo de error de permisos.',
     recommendedTool: 'notepad',
+    completedNote:
+      'Se ha registrado una resolución estática local en el archivo hosts con privilegios de Administrador; Windows la consultará antes que al servidor DNS.',
     validate: (vms) => {
       const c = vms['CLI-WIN11'];
       const hosts = getFile(c, 'C:\\Windows\\System32\\drivers\\etc\\hosts');
@@ -404,12 +414,14 @@ export const TALLER1_STEPS: LabStep[] = [
     targetVms: ['SRV-PADRE'],
     summary: 'Instala los roles Servidor DNS y Servidor web (IIS) mediante el Administrador del Servidor.',
     instructions: [
-      'En SRV-PADRE, abre el Administrador del Servidor.',
+      'En SRV-PADRE, abre Servicios (services.msc) y pulsa "Administrador del Servidor" en la barra de herramientas (o usa el botón inferior de la guía).',
       'Inicia "Agregar roles y características" y avanza hasta Selección de roles de servidor.',
       'Marca "Servidor DNS" y "Servidor web (IIS)" aceptando las características administrativas requeridas y completa la instalación.',
     ],
     commonPitfall: 'Olvidar marcar uno de los dos roles hará que el puerto 53 (DNS) o el 80 (HTTP) no queden escuchando (LISTENING).',
     recommendedTool: 'server-manager',
+    completedNote:
+      'Se han instalado los roles Servidor DNS y Servidor web (IIS) en SRV-PADRE, dejando activos los puertos TCP/UDP 53 y TCP 80.',
     validate: (vms) => {
       const p = vms['SRV-PADRE'];
       if (!p.rolesInstalled.dns || !p.rolesInstalled.iis) {
@@ -422,7 +434,7 @@ export const TALLER1_STEPS: LabStep[] = [
           message: `Falta instalar: ${faltan.join(' y ')}.`,
           errorTitle: 'Roles de servidor incompletos',
           errorDetail: `En SRV-PADRE aún no están instalados: ${faltan.join(', ')}.`,
-          hint: 'Abre "Administrador del Servidor" → "Agregar roles y características" y marca ambos roles.',
+          hint: 'Abre Servicios → "Administrador del Servidor" → "Agregar roles y características" y marca ambos roles.',
         };
       }
       return { passed: true, message: 'Roles Servidor DNS y Servidor web (IIS) instalados en SRV-PADRE.' };
@@ -442,6 +454,8 @@ export const TALLER1_STEPS: LabStep[] = [
     ],
     commonPitfall: 'Si guardas como index.html.txt o dejas C:\\inetpub\\wwwroot en IIS, el cliente verá error HTTP 403.14 o la página azul por defecto de IIS.',
     recommendedTool: 'iis-manager',
+    completedNote:
+      'Se ha creado el documento index.html sin extensión oculta .txt y enlazado en Default Web Site de IIS hacia C:\\Proyecto_Red\\Web.',
     validate: (vms) => {
       const p = vms['SRV-PADRE'];
       const txtFile = getFile(p, 'C:\\Proyecto_Red\\Web\\index.html.txt');
@@ -484,12 +498,14 @@ export const TALLER1_STEPS: LabStep[] = [
     targetVms: ['SRV-PADRE'],
     summary: 'Crea la zona primaria directa pixel.local y la zona primaria inversa 192.168.10.',
     instructions: [
-      'En SRV-PADRE, abre el Administrador de DNS (dnsmgmt.msc).',
+      'En SRV-PADRE, abre Servicios (services.msc) → "Administrador de DNS (dnsmgmt.msc)".',
       'En "Zonas de búsqueda directa", crea una Zona principal llamada pixel.local con "No permitir actualizaciones dinámicas".',
       'En "Zonas de búsqueda inversa", crea una Zona principal IPv4 introduciendo únicamente los 3 octetos del ID de red: 192.168.10 (resultará 10.168.192.in-addr.arpa).',
     ],
     commonPitfall: 'No introduzcas los 4 octetos (192.168.10.0) en el ID de red ni habilites actualizaciones dinámicas no seguras.',
     recommendedTool: 'dns-manager',
+    completedNote:
+      'Se han creado la zona directa pixel.local (nombres a IP) y la zona inversa 10.168.192.in-addr.arpa (IP a nombres) sin actualizaciones dinámicas.',
     validate: (vms) => {
       const p = vms['SRV-PADRE'];
       const fwd = p.dnsZones.find(
@@ -542,6 +558,8 @@ export const TALLER1_STEPS: LabStep[] = [
     ],
     commonPitfall: 'Si olvidas marcar la casilla PTR al crear el registro A, la resolución inversa nslookup 192.168.10.10 fallará.',
     recommendedTool: 'dns-manager',
+    completedNote:
+      'Se han publicado los registros Host A (srv-web → 192.168.10.10), PTR inverso asociado, alias CNAME (www) y correo MX (prioridad 10).',
     validate: (vms) => {
       const p = vms['SRV-PADRE'];
       const fwd = p.dnsZones.find((z) => z.name.toLowerCase() === 'pixel.local');
@@ -617,6 +635,8 @@ export const TALLER1_STEPS: LabStep[] = [
     ],
     commonPitfall: 'Dejar el DNS en blanco o usar un DNS externo (como 8.8.8.8) impedirá resolver el dominio interno pixel.local.',
     recommendedTool: 'network-settings',
+    completedNote:
+      'Se ha asignado IP estática en la subred 192.168.10.0/24 a CLI-WIN11 y SRV-DELEGADO apuntando su DNS preferido al servidor 192.168.10.10.',
     validate: (vms) => {
       const cli = vms['CLI-WIN11'].network;
       const del = vms['SRV-DELEGADO'].network;
@@ -653,6 +673,8 @@ export const TALLER1_STEPS: LabStep[] = [
     ],
     commonPitfall: 'Si el navegador muestra HTTP 403.14 o la página por defecto de IIS, vuelve al paso 4 para corregir la Ruta física o la extensión .txt.',
     recommendedTool: 'cmd',
+    completedNote:
+      'Se han comprobado la resolución directa e inversa con nslookup, la escucha de los puertos 53 y 80 en netstat y el acceso al portal en Edge.',
     validate: (vms, log) => {
       const cli = vms['CLI-WIN11'];
       const srv = vms['SRV-PADRE'];
@@ -708,6 +730,8 @@ export const TALLER2_STEPS: LabStep[] = [
     ],
     commonPitfall: 'Comprueba que KICKS-SERVER02 tiene Config, Logs y Evidencias dentro de C:\\Proyecto_Red.',
     recommendedTool: 'explorer',
+    completedNote:
+      'Se han creado los directorios de trabajo, registros y evidencias en KICKS-SERVER01, KICKS-SERVER02 y KICKS-CLI01.',
     validate: (vms) => {
       const s1 = vms['KICKS-SERVER01'];
       const s2 = vms['KICKS-SERVER02'];
@@ -740,12 +764,14 @@ export const TALLER2_STEPS: LabStep[] = [
     targetVms: ['KICKS-SERVER01'],
     summary: 'Instala el rol IIS, crea el archivo HTML de la intranet y enlaza la Ruta física.',
     instructions: [
-      'En KICKS-SERVER01, abre Administrador del Servidor e instala el rol "Servidor web (IIS)".',
+      'En KICKS-SERVER01, abre Servicios (services.msc) → "Administrador del Servidor" e instala el rol "Servidor web (IIS)".',
       'Crea con Bloc de notas el archivo C:\\Proyecto_Red\\Web\\index.html que incluya el texto "KICKS STORE - INTRANET CORPORATIVA" (seleccionando "Todos los archivos (*.*)").',
       'En Administrador de IIS (inetmgr.exe) → Default Web Site → Configuración avanzada, establece Ruta física = C:\\Proyecto_Red\\Web.',
     ],
     commonPitfall: 'Asegúrate de que el texto "KICKS STORE - INTRANET CORPORATIVA" aparezca en el HTML y no guardes con extensión .txt.',
     recommendedTool: 'server-manager',
+    completedNote:
+      'Se ha desplegado el rol IIS en KICKS-SERVER01 junto con la intranet KICKS STORE en C:\\Proyecto_Red\\Web.',
     validate: (vms) => {
       const s1 = vms['KICKS-SERVER01'];
       if (!s1.rolesInstalled.iis) {
@@ -782,12 +808,14 @@ export const TALLER2_STEPS: LabStep[] = [
     targetVms: ['KICKS-SERVER01'],
     summary: 'Permite que KICKS-SERVER02 (192.168.10.11) replique la zona kicks.local.',
     instructions: [
-      'En KICKS-SERVER01, abre el Administrador de DNS (dnsmgmt.msc).',
+      'En KICKS-SERVER01, abre Servicios (services.msc) → "Administrador de DNS (dnsmgmt.msc)".',
       'Haz clic derecho o pulsa Propiedades sobre la zona directa kicks.local.',
       'Ve a la pestaña "Transferencia de zonas", marca "Permitir transferencias de zona" → "Solo a los siguientes servidores" y añade 192.168.10.11.',
     ],
     commonPitfall: 'Si no autorizas la IP 192.168.10.11, el servidor secundario mostrará la pantalla roja de transferencia rechazada por el maestro.',
     recommendedTool: 'dns-manager',
+    completedNote:
+      'Se ha autorizado la transferencia de zona AXFR en kicks.local exclusivamente hacia la IP del servidor secundario (192.168.10.11).',
     validate: (vms) => {
       const s1 = vms['KICKS-SERVER01'];
       const z = s1.dnsZones.find((x) => x.name.toLowerCase() === 'kicks.local');
@@ -810,12 +838,14 @@ export const TALLER2_STEPS: LabStep[] = [
     targetVms: ['KICKS-SERVER02'],
     summary: 'Instala DNS en el servidor esclavo, crea la zona secundaria kicks.local y replica desde el maestro.',
     instructions: [
-      'En KICKS-SERVER02, instala el rol Servidor DNS desde Administrador del Servidor.',
-      'Abre dnsmgmt.msc y crea una "Zona secundaria" en Zonas de búsqueda directa llamada kicks.local, indicando como servidor maestro 192.168.10.10.',
+      'En KICKS-SERVER02, instala el rol Servidor DNS desde Servicios → "Administrador del Servidor".',
+      'Abre Servicios → "Administrador de DNS (dnsmgmt.msc)" y crea una "Zona secundaria" en Zonas de búsqueda directa llamada kicks.local, indicando como servidor maestro 192.168.10.10.',
       'Pulsa "Transferir desde maestro" sobre kicks.local y comprueba en Explorador de archivos que se ha generado el archivo de solo lectura C:\\Windows\\System32\\dns\\kicks.local.dns.',
     ],
     commonPitfall: 'Si el maestro no tenía autorizada la IP 192.168.10.11, aquí aparecerá el error rojo de Windows DNS "Transferencia de zona rechazada por el servidor maestro".',
     recommendedTool: 'dns-manager',
+    completedNote:
+      'Se ha instalado el rol DNS en KICKS-SERVER02 y replicado la zona secundaria kicks.local en el archivo de solo lectura kicks.local.dns.',
     validate: (vms) => {
       const s2 = vms['KICKS-SERVER02'];
       if (!s2.rolesInstalled.dns) {
@@ -867,6 +897,8 @@ export const TALLER2_STEPS: LabStep[] = [
     ],
     commonPitfall: 'Sin DNS Alternativo, el cliente perderá conectividad de nombres en cuanto caiga SERVER01.',
     recommendedTool: 'network-settings',
+    completedNote:
+      'Se ha configurado DNS redundante en KICKS-CLI01 (preferido 192.168.10.10 y alternativo 192.168.10.11) para mantener la resolución ante caídas.',
     validate: (vms) => {
       const net = vms['KICKS-CLI01'].network;
       if (net.dnsPreferred !== '192.168.10.10' || net.dnsAlternate !== '192.168.10.11') {
@@ -894,6 +926,8 @@ export const TALLER2_STEPS: LabStep[] = [
     ],
     commonPitfall: 'No olvides volver a iniciar el servicio Servidor DNS en KICKS-SERVER01 al terminar la prueba de caída.',
     recommendedTool: 'services',
+    completedNote:
+      'Se ha simulado la caída del DNS maestro, verificado la conmutación automática hacia 192.168.10.11 y restaurado el servicio principal.',
     validate: (vms, log) => {
       const s1 = vms['KICKS-SERVER01'];
       const c1 = vms['KICKS-CLI01'];
@@ -945,6 +979,8 @@ export const TALLER2_STEPS: LabStep[] = [
     ],
     commonPitfall: 'Si no actualizas la zona en KICKS-SERVER02, el servidor secundario seguirá teniendo la versión SOA anterior sin el registro tienda.',
     recommendedTool: 'dns-manager',
+    completedNote:
+      'Se ha añadido el alias CNAME tienda en el maestro (incrementando el número de serie SOA), transferido al secundario y comprobado en KICKS-CLI01.',
     validate: (vms) => {
       const s1 = vms['KICKS-SERVER01'];
       const s2 = vms['KICKS-SERVER02'];

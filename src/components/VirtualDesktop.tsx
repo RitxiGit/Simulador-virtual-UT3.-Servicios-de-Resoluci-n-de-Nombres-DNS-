@@ -6,6 +6,7 @@ import {
   Maximize2,
   Minimize2,
   Network,
+  RefreshCw,
   Server,
   Settings,
   ShieldAlert,
@@ -86,7 +87,11 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
   onLogEvent,
 }) => {
   const [startMenuOpen, setStartMenuOpen] = useState(false);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; appId: AppId } | null>(null);
+  const [contextMenu, setContextMenu] = useState<
+    | { kind: 'icon'; x: number; y: number; appId: AppId; label: string }
+    | { kind: 'desktop'; x: number; y: number }
+    | null
+  >(null);
   const desktopRef = useRef<HTMLDivElement>(null);
   const dragState = useRef<{ id: string; offsetX: number; offsetY: number } | null>(null);
 
@@ -122,18 +127,6 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
     ...(vm.os === 'Windows Server 2022'
       ? [
           {
-            appId: 'server-manager' as AppId,
-            label: 'Admin. Servidor',
-            serverOnly: true,
-            icon: <Server className="w-7 h-7 text-blue-200" />,
-          },
-          {
-            appId: 'dns-manager' as AppId,
-            label: 'Admin. de DNS',
-            serverOnly: true,
-            icon: <Globe className="w-7 h-7 text-emerald-300" />,
-          },
-          {
             appId: 'iis-manager' as AppId,
             label: 'Admin. de IIS',
             serverOnly: true,
@@ -167,8 +160,11 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
             vm={vm}
             initialPath={(win.payload?.initialPath as string) || 'C:'}
             onUpdateFiles={(files) => onUpdateFiles(vm.id, files)}
-            onOpenInNotepad={(filePath) =>
-              onOpenApp('notepad', { isAdmin: false, payload: { initialFilePath: filePath } })
+            onOpenInNotepad={(filePath, isAdmin) =>
+              onOpenApp('notepad', {
+                isAdmin: Boolean(isAdmin),
+                payload: { initialFilePath: filePath },
+              })
             }
           />
         );
@@ -218,6 +214,7 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
           <ServicesApp
             vm={vm}
             onUpdateServices={(svcs, stoppedDns) => onUpdateServices(vm.id, svcs, stoppedDns)}
+            onOpenApp={(appId) => onOpenApp(appId)}
           />
         );
       case 'cmd':
@@ -254,7 +251,17 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
           setStartMenuOpen(false);
           setContextMenu(null);
         }}
-        className="relative flex-1 bg-[#1E3A5F] overflow-hidden"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setStartMenuOpen(false);
+          const rect = desktopRef.current?.getBoundingClientRect();
+          const rawX = e.clientX - (rect?.left || 0);
+          const rawY = e.clientY - (rect?.top || 0);
+          const x = Math.max(4, Math.min(rawX, (rect?.width || 680) - 235));
+          const y = Math.max(4, Math.min(rawY, (rect?.height || 400) - 180));
+          setContextMenu({ kind: 'desktop', x, y });
+        }}
+        className="relative flex-1 bg-[#1E3A5F] overflow-hidden isolate"
         style={{
           backgroundImage:
             'radial-gradient(circle at 80% 20%, rgba(0, 90, 158, 0.45), transparent 55%)',
@@ -282,14 +289,19 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
               onContextMenu={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (item.appId === 'notepad') {
-                  const rect = desktopRef.current?.getBoundingClientRect();
-                  setContextMenu({
-                    x: e.clientX - (rect?.left || 0),
-                    y: e.clientY - (rect?.top || 0),
-                    appId: item.appId,
-                  });
-                }
+                setStartMenuOpen(false);
+                const rect = desktopRef.current?.getBoundingClientRect();
+                const rawX = e.clientX - (rect?.left || 0);
+                const rawY = e.clientY - (rect?.top || 0);
+                const x = Math.max(4, Math.min(rawX, (rect?.width || 680) - 235));
+                const y = Math.max(4, Math.min(rawY, (rect?.height || 400) - 120));
+                setContextMenu({
+                  kind: 'icon',
+                  x,
+                  y,
+                  appId: item.appId,
+                  label: item.label,
+                });
               }}
               className="w-22 p-2 rounded hover:bg-white/15 focus-visible:bg-white/20 focus-visible:outline-none flex flex-col items-center gap-1 text-center transition-colors"
             >
@@ -301,34 +313,97 @@ export const VirtualDesktop: React.FC<VirtualDesktopProps> = ({
           ))}
         </div>
 
-        {/* Context Menu (Right Click on Bloc de notas) */}
-        {contextMenu && contextMenu.appId === 'notepad' && (
+        {/* Desktop & Icon Context Menu (Right Click) */}
+        {contextMenu && (
           <div
             onClick={(e) => e.stopPropagation()}
             style={{ left: contextMenu.x, top: contextMenu.y }}
             className="absolute w-56 bg-white border border-slate-300 shadow-xl rounded py-1 z-50 text-xs text-slate-800"
           >
-            <button
-              type="button"
-              onClick={() => {
-                setContextMenu(null);
-                onOpenApp('notepad', { isAdmin: false });
-              }}
-              className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] font-medium"
-            >
-              Abrir Bloc de notas
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setContextMenu(null);
-                onOpenApp('notepad', { isAdmin: true });
-              }}
-              className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] flex items-center gap-2 font-semibold text-[#005A9E]"
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-              Ejecutar como administrador
-            </button>
+            {contextMenu.kind === 'icon' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = contextMenu.appId;
+                    setContextMenu(null);
+                    onOpenApp(id, { isAdmin: false });
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] font-semibold"
+                >
+                  Abrir {contextMenu.label}
+                </button>
+                {contextMenu.appId === 'notepad' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      onOpenApp('notepad', { isAdmin: true });
+                    }}
+                    className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] flex items-center gap-2 font-semibold text-[#005A9E]"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                    Ejecutar como administrador
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setContextMenu(null)}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] flex items-center gap-2 font-medium"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                  Actualizar escritorio
+                </button>
+                <div className="my-1 border-t border-slate-200" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    onOpenApp('explorer');
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] flex items-center gap-2"
+                >
+                  <Folder className="w-3.5 h-3.5 text-amber-500" />
+                  Abrir Explorador de archivos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    onOpenApp('cmd');
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] flex items-center gap-2"
+                >
+                  <Terminal className="w-3.5 h-3.5 text-slate-700" />
+                  Abrir Símbolo del sistema (cmd)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    onOpenApp('network-settings');
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] flex items-center gap-2"
+                >
+                  <Network className="w-3.5 h-3.5 text-[#005A9E]" />
+                  Conexiones de red (ncpa.cpl)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    onOpenApp('services');
+                  }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-[#E1EFFA] flex items-center gap-2"
+                >
+                  <Settings className="w-3.5 h-3.5 text-slate-600" />
+                  Servicios (services.msc)
+                </button>
+              </>
+            )}
           </div>
         )}
 
