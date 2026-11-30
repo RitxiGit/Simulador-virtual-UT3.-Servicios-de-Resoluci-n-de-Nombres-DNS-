@@ -342,12 +342,15 @@ export const GuideSidebar: React.FC<GuideSidebarProps> = ({
           <h2 className="text-base font-semibold text-slate-900 leading-snug">
             {step.title}
           </h2>
-          <div className="mt-2.5 rounded border border-[#CCE8FF] bg-[#F5FAFF] p-2.5 space-y-1.5 text-[11px] leading-relaxed">
+          <div className="mt-2 rounded border border-[#CCE8FF] bg-[#F5FAFF] p-2.5 space-y-1.5 text-[11px] leading-snug">
             <p className="text-slate-800">
               <strong className="text-[#004578]">Qué vas a realizar:</strong> {step.summary}
             </p>
             <p className="text-slate-700 pt-1 border-t border-[#DCEBFF]">
-              <strong className="text-[#004578]">Repercusión práctica:</strong> {step.impact}
+              <strong className="text-[#004578]">Repercusión y si merece la pena:</strong> {step.impact}
+            </p>
+            <p className="text-slate-700 pt-1 border-t border-[#DCEBFF]">
+              <strong className="text-[#004578]">Concepto clave ({step.conceptTerm}):</strong> {step.conceptDef}
             </p>
           </div>
         </div>

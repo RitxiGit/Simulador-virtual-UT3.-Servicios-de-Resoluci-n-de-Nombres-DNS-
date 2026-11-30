@@ -126,6 +126,8 @@ export interface LabStep {
   targetVms: string[];
   summary: string;
   impact: string;
+  conceptTerm: string;
+  conceptDef: string;
   instructions: string[];
   commonPitfall: string;
   recommendedTool: AppId;
