@@ -1,6 +1,6 @@
 export type WorkshopMode = 'taller1' | 'taller2' | 'completo';
 export type ActiveWorkshop = 'taller1' | 'taller2';
-export type VisualTheme = 'windows' | 'crt-green' | 'cyber-neon';
+export type VisualTheme = 'windows' | 'cyber-neon';
 
 export type OsType = 'Windows Server 2022' | 'Windows 11 Pro';
 

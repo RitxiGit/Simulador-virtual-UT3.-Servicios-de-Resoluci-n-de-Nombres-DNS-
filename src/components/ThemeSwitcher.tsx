@@ -9,7 +9,6 @@ interface ThemeSwitcherProps {
 
 const THEMES: { id: VisualTheme; label: string; dotClass: string }[] = [
   { id: 'windows', label: 'Windows', dotClass: 'bg-[#005A9E]' },
-  { id: 'crt-green', label: 'Fósforo 80s', dotClass: 'bg-[#00FF66]' },
   { id: 'cyber-neon', label: 'CiberNeón', dotClass: 'bg-[#FF2A85]' },
 ];
 

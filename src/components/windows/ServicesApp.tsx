@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Globe, Play, RotateCw, Search, Server, Settings, Square } from 'lucide-react';
+import { Globe, Play, Search, Server, Settings, Square } from 'lucide-react';
 import { AppId, ServiceState, VirtualMachine } from '../../types/lab';
 
 interface ServicesAppProps {
@@ -65,14 +65,6 @@ export const ServicesApp: React.FC<ServicesAppProps> = ({
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-40"
             >
               <Square className="w-3 h-3 text-red-700" /> Detener
-            </button>
-            <button
-              type="button"
-              disabled={isDisabledService}
-              onClick={() => setServiceStatus(selected.name, 'En ejecución')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-40"
-            >
-              <RotateCw className="w-3 h-3 text-[#005A9E]" /> Reiniciar
             </button>
           </div>
         )}

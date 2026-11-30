@@ -88,7 +88,7 @@ export default function App() {
   const [theme, setTheme] = useState<VisualTheme>(() => {
     try {
       const saved = window.localStorage.getItem('sere_ut3_theme');
-      if (saved === 'crt-green' || saved === 'cyber-neon' || saved === 'windows') {
+      if (saved === 'cyber-neon' || saved === 'windows') {
         return saved;
       }
     } catch {
@@ -265,24 +265,6 @@ export default function App() {
       }
     }
     setWindows([]);
-  };
-
-  const handleResetActiveWorkshop = () => {
-    resetTimerRefs();
-    if (activeWorkshop === 'taller1') {
-      setT1Vms(createTaller1Vms());
-      setT1StepIdx(0);
-      setT1Log(createInitialLog());
-      setT1Telemetry(createInitialTelemetry(TALLER1_STEPS));
-      setActiveVmId('SRV-PADRE');
-    } else {
-      setT2Vms(createTaller2Vms());
-      setT2StepIdx(0);
-      setT2Log(createInitialLog());
-      setT2Telemetry(createInitialTelemetry(TALLER2_STEPS));
-      setActiveVmId('KICKS-SERVER01');
-    }
-    setWindows((prev) => prev.filter((w) => !currentVms[w.vmId]));
   };
 
   const switchWorkshopPhase = (target: ActiveWorkshop) => {
@@ -606,13 +588,6 @@ export default function App() {
               }`}
             >
               Taller 2 (Kicks)
-            </button>
-            <button
-              type="button"
-              onClick={handleResetActiveWorkshop}
-              className="hover:text-slate-900 whitespace-nowrap shrink-0"
-            >
-              Reiniciar taller
             </button>
           </nav>
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Folder, Globe, Play, RotateCw, Server, Settings, Square, X } from 'lucide-react';
+import { Folder, Globe, Play, Server, Settings, Square, X } from 'lucide-react';
 import { IisConfig, VirtualMachine } from '../../types/lab';
 
 interface IisManagerAppProps {
@@ -162,13 +162,6 @@ export const IisManagerApp: React.FC<IisManagerAppProps> = ({ vm, onUpdateIis })
                 className="flex-1 md:flex-none md:w-full flex items-center gap-1.5 px-2 py-1.5 rounded hover:bg-slate-200/70 text-left"
               >
                 <Square className="w-3.5 h-3.5 text-red-700 shrink-0" /> Detener
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateIis({ ...vm.iis, status: 'Iniciado' })}
-                className="flex-1 md:flex-none md:w-full flex items-center gap-1.5 px-2 py-1.5 rounded hover:bg-slate-200/70 text-left"
-              >
-                <RotateCw className="w-3.5 h-3.5 text-[#005A9E] shrink-0" /> Reiniciar
               </button>
             </div>
             <div className="pt-2 border-t border-slate-200">
